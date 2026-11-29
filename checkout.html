@@ -40,11 +40,11 @@
         .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); border: 1px solid #e0f2fe; box-shadow: 0 4px 25px -5px rgba(14, 165, 233, 0.1); border-radius: 24px; }
         html.dark .glass-card { background: rgba(15, 23, 42, 0.9); border: 1px solid #1e293b; box-shadow: 0 4px 30px -5px rgba(0, 0, 0, 0.5); }
         
-        .plan-card { border: 2px solid #e2e8f0; transition: all 0.2s; cursor: pointer; }
+        .plan-card { border: 2px solid #e2e8f0; background: #ffffff; transition: all 0.2s; cursor: pointer; }
         html.dark .plan-card { border-color: #1e293b; background: #0f172a; }
         .plan-card:hover { border-color: #94a3b8; transform: translateY(-2px); }
-        .plan-card.active { border-color: #0ea5e9; background: #f0f9ff; }
-        html.dark .plan-card.active { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.1); }
+        .plan-card.active { border-color: #0ea5e9; background: #f0f9ff; box-shadow: 0 8px 24px -8px rgba(14, 165, 233, 0.25); }
+        html.dark .plan-card.active { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.12); }
         
         .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
         html.dark .info-row { border-bottom-color: #1e293b; }
@@ -65,7 +65,7 @@
                     <p class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Secure Checkout</p>
                 </div>
             </a>
-            <button onclick="document.documentElement.classList.toggle('dark'); localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');" class="text-xl w-10 h-10 rounded-full flex items-center justify-center hover:bg-brand-50 dark:hover:bg-white/10 transition-all">
+            <button onclick="document.documentElement.classList.toggle('dark'); localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');" class="text-xl w-10 h-10 rounded-full flex items-center justify-center hover:bg-brand-50 dark:hover:bg-white/10 transition-all" aria-label="Toggle dark mode">
                 <span>🌙</span>
             </button>
         </div>
@@ -78,7 +78,7 @@
             <p class="text-slate-500 dark:text-slate-400 font-medium" id="loading-text">Fetching your global profile.</p>
         </div>
 
-        <!-- NEW LOGIN STATE -->
+        <!-- LOGIN STATE -->
         <div id="login-state" class="hidden max-w-md mx-auto py-12 animate-fade-in">
             <div class="glass-card p-8">
                 <div class="text-center mb-6">
@@ -97,10 +97,34 @@
         <div id="checkout-interface" class="hidden grid grid-cols-1 md:grid-cols-12 gap-8">
             <div class="md:col-span-7 space-y-6">
                 <div>
-                    <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white mb-2">Select a Plan</h2>
+                    <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white mb-2">Choose Your Access Plan</h2>
                     <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Pricing automatically adjusted for <span id="display-country" class="font-bold text-brand-500">Your Country</span>.</p>
                 </div>
+
+                <!-- VALUE SUMMARY (Builds confidence before price selection) -->
+                <div class="bg-white/80 dark:bg-slate-900/70 border border-brand-100 dark:border-slate-800 rounded-2xl p-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Included in every plan</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <div class="flex items-center gap-2">
+                            <span class="text-brand-500 font-black">✓</span>
+                            <span>Full Prof Library Access</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-brand-500 font-black">✓</span>
+                            <span>Instant Account Upgrade</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-brand-500 font-black">✓</span>
+                            <span>No Auto-Renewal / Traps</span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="space-y-4" id="plans-container"></div>
+
+                <p class="text-xs text-slate-500 dark:text-slate-400 font-medium px-1">
+                    Already have an active plan? New time stacks automatically onto your current expiry date.
+                </p>
             </div>
 
             <div class="md:col-span-5">
@@ -118,8 +142,11 @@
                     </div>
 
                     <h3 class="font-bold text-sm text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-200 dark:border-slate-700 pb-2">Order Summary</h3>
-                    <div class="flex justify-between items-center mb-4">
-                        <span class="text-slate-600 dark:text-slate-300 font-bold" id="summary-plan-name">Select a plan...</span>
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <span class="text-slate-600 dark:text-slate-300 font-bold block" id="summary-plan-name">Select a plan...</span>
+                            <span class="text-xs font-semibold text-brand-600 dark:text-brand-400" id="summary-plan-sub"></span>
+                        </div>
                         <span class="font-black text-lg text-slate-900 dark:text-white" id="summary-plan-price">--</span>
                     </div>
                     
@@ -128,8 +155,11 @@
                         <span class="text-green-500 text-sm font-bold bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded uppercase">Free</span>
                     </div>
 
-                    <div class="flex justify-between items-end mb-8">
-                        <span class="text-lg font-bold text-slate-900 dark:text-white">Total Amount</span>
+                    <div class="flex justify-between items-end mb-6">
+                        <div>
+                            <span class="text-lg font-bold text-slate-900 dark:text-white block">Total Amount</span>
+                            <span class="text-[11px] font-medium text-slate-400">One-time payment</span>
+                        </div>
                         <span class="text-4xl font-black text-brand-500 tracking-tight" id="summary-total">--</span>
                     </div>
 
@@ -140,7 +170,11 @@
                         </button>
                     </div>
 
-                    <div class="mt-5 flex justify-center gap-4 text-slate-400 opacity-60">
+                    <p class="mt-3 text-center text-[11px] font-medium text-slate-400">
+                        Secured by Razorpay • Instant activation • No recurring charges
+                    </p>
+
+                    <div class="mt-4 flex justify-center gap-4 text-slate-400 opacity-60">
                         <i class="fa-brands fa-cc-visa fa-lg"></i>
                         <i class="fa-brands fa-cc-mastercard fa-lg"></i>
                         <i class="fa-brands fa-google-pay fa-lg"></i>
@@ -216,13 +250,75 @@
         const RZP_KEY_ID = "rzp_live_SDVpg3TnFNQeS5"; 
 
         const plansIndia = [
-            { id: 'in_1m', name: '1 Month Access', desc: 'Quick Revision', price: 49, display: '₹49', currency: 'INR', badge: '', months: 1 },
-            { id: 'in_3m', name: '3 Months Access', desc: 'Exam Prep', price: 129, display: '₹129', currency: 'INR', badge: 'POPULAR', months: 3 },
-            { id: 'in_1y', name: '1 Year Access', desc: 'Full Access', price: 399, display: '₹399', currency: 'INR', badge: 'BEST VALUE', months: 12 }
+            {
+                id: 'in_1m',
+                name: '1 Month Access',
+                desc: 'Last-Minute Prof Sprint',
+                price: 129,
+                display: '₹129',
+                perMonth: '₹129 / month',
+                currency: 'INR',
+                badge: '',
+                months: 1
+            },
+            {
+                id: 'in_3m',
+                name: '3 Months Access',
+                desc: 'Sent-Ups & Prof Exam Season',
+                price: 299,
+                display: '₹299',
+                perMonth: '₹100 / month',
+                currency: 'INR',
+                badge: '',
+                months: 3
+            },
+            {
+                id: 'in_1y',
+                name: '1 Year Access',
+                desc: 'Complete Prof Year Pass',
+                price: 699,
+                display: '₹699',
+                perMonth: '₹58 / month',
+                currency: 'INR',
+                badge: 'SAVE 54%',
+                months: 12
+            }
         ];
+
         const plansGlobal = [
-            { id: 'gl_3m', name: '3 Months Access', desc: 'Quarterly Pass', price: 2, display: '$2.00', currency: 'USD', badge: '', months: 3 },
-            { id: 'gl_1y', name: '1 Year Access', desc: 'Annual Pass', price: 5, display: '$5.00', currency: 'USD', badge: 'SAVE 50%', months: 12 }
+            {
+                id: 'gl_1m',
+                name: '1 Month Access',
+                desc: 'Quick Revision Pass',
+                price: 4,
+                display: '$4',
+                perMonth: '$4.00 / month',
+                currency: 'USD',
+                badge: '',
+                months: 1
+            },
+            {
+                id: 'gl_3m',
+                name: '3 Months Access',
+                desc: 'Exam Season Pass',
+                price: 9,
+                display: '$9',
+                perMonth: '$3.00 / month',
+                currency: 'USD',
+                badge: '',
+                months: 3
+            },
+            {
+                id: 'gl_1y',
+                name: '1 Year Access',
+                desc: 'Full Annual Pass',
+                price: 19,
+                display: '$19',
+                perMonth: '$1.58 / month',
+                currency: 'USD',
+                badge: 'SAVE 60%',
+                months: 12
+            }
         ];
 
         let userProfile = {}; let selectedPlan = null; let isIndia = true; window.currentUserObj = null;
@@ -251,14 +347,13 @@
 
                     renderPlans();
                     document.getElementById('loading-state').classList.add('hidden');
-                    document.getElementById('login-state').classList.add('hidden'); // Hide login if successful
+                    document.getElementById('login-state').classList.add('hidden');
                     document.getElementById('checkout-interface').classList.remove('hidden');
                 } catch (error) {
                     console.error("Database Error:", error);
                     document.getElementById('loading-text').innerHTML = "<span class='text-red-500 font-bold'>Database Error. Please refresh.</span>";
                 }
             } else {
-                // User is NOT logged in. Show the login screen instead of redirecting!
                 document.getElementById('loading-state').classList.add('hidden');
                 document.getElementById('checkout-interface').classList.add('hidden');
                 document.getElementById('login-state').classList.remove('hidden');
@@ -266,44 +361,62 @@
         });
 
         function renderPlans() {
-            const container = document.getElementById('plans-container'); container.innerHTML = "";
+            const container = document.getElementById('plans-container');
+            container.innerHTML = "";
             const plans = isIndia ? plansIndia : plansGlobal;
 
             plans.forEach((plan, index) => {
                 const isSelected = index === (plans.length - 1);
-                if(isSelected) updateSummaryUI(plan);
 
                 const card = document.createElement('div');
-                card.className = `plan-card rounded-2xl p-5 flex items-center justify-between mb-4 ${isSelected ? 'active' : ''}`;
-                card.onclick = () => { document.querySelectorAll('.plan-card').forEach(el => el.classList.remove('active')); card.classList.add('active'); updateSummaryUI(plan); };
+                card.className = `plan-card rounded-2xl p-5 flex items-center justify-between ${isSelected ? 'active' : ''}`;
+                card.onclick = () => {
+                    document.querySelectorAll('.plan-card').forEach(el => el.classList.remove('active'));
+                    card.classList.add('active');
+                    updateSummaryUI(plan);
+                };
 
                 card.innerHTML = `
                     <div class="flex items-center gap-4">
-                        <div class="w-6 h-6 rounded-full border-2 ${isSelected ? 'border-brand-500' : 'border-slate-300 dark:border-slate-600'} flex items-center justify-center pointer-indicator">
+                        <div class="w-6 h-6 shrink-0 rounded-full border-2 ${isSelected ? 'border-brand-500' : 'border-slate-300 dark:border-slate-600'} flex items-center justify-center pointer-indicator">
                             <div class="w-3 h-3 bg-brand-500 rounded-full select-indicator ${isSelected ? '' : 'hidden'}"></div>
                         </div>
                         <div>
-                            <div class="flex items-center gap-2"><h3 class="font-bold text-lg dark:text-white">${plan.name}</h3>${plan.badge ? `<span class="bg-gradient-to-r from-amber-200 to-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wide">${plan.badge}</span>` : ''}</div>
-                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${plan.desc}</p>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="font-bold text-lg text-slate-900 dark:text-white">${plan.name}</h3>
+                                ${plan.badge ? `<span class="bg-brand-500 text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wide">${plan.badge}</span>` : ''}
+                            </div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">${plan.desc}</p>
                         </div>
                     </div>
-                    <div class="text-right"><span class="text-2xl font-black text-slate-900 dark:text-white">${plan.display}</span></div>`;
+                    <div class="text-right shrink-0 pl-3">
+                        <span class="text-2xl font-black text-slate-900 dark:text-white block leading-none">${plan.display}</span>
+                        <span class="text-xs font-semibold ${plan.badge ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500 dark:text-slate-400'} mt-1 block">${plan.perMonth}</span>
+                    </div>`;
                 container.appendChild(card);
+
+                if (isSelected) updateSummaryUI(plan);
             });
         }
 
         function updateSummaryUI(plan) {
             selectedPlan = plan;
             document.getElementById('summary-plan-name').innerText = plan.name;
+            document.getElementById('summary-plan-sub').innerText = `${plan.perMonth}${plan.badge ? ' • ' + plan.badge : ''}`;
             document.getElementById('summary-plan-price').innerText = plan.display;
             document.getElementById('summary-total').innerText = plan.display;
 
             document.querySelectorAll('.plan-card').forEach(card => {
-                const indicator = card.querySelector('.pointer-indicator'); const dot = card.querySelector('.select-indicator');
+                const indicator = card.querySelector('.pointer-indicator');
+                const dot = card.querySelector('.select-indicator');
                 if (card.classList.contains('active')) {
-                    indicator.classList.replace('border-slate-300', 'border-brand-500'); indicator.classList.replace('dark:border-slate-600', 'border-brand-500'); dot.classList.remove('hidden');
+                    indicator.classList.remove('border-slate-300', 'dark:border-slate-600');
+                    indicator.classList.add('border-brand-500');
+                    dot.classList.remove('hidden');
                 } else {
-                    indicator.classList.replace('border-brand-500', 'border-slate-300'); dot.classList.add('hidden');
+                    indicator.classList.remove('border-brand-500');
+                    indicator.classList.add('border-slate-300', 'dark:border-slate-600');
+                    dot.classList.add('hidden');
                 }
             });
         }
@@ -316,7 +429,6 @@
             btn.innerHTML = `<span class="animate-spin inline-block mr-2">↻</span> Contacting Bank...`; 
             btn.disabled = true;
 
-            // PROACTIVE UI WARNING: Injects a warning below the pay button if it doesn't exist yet
             if(!document.getElementById('rzp-tab-warning')) {
                 const warnText = document.createElement('div');
                 warnText.id = "rzp-tab-warning";
@@ -405,8 +517,6 @@
 
         // --- BULLETPROOF APPS SCRIPT API ---
         function silentGoogleFormSubmit(name, email, joinYear, city, phone, country, plan, payId) {
-            
-            // 🚨 PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW 🚨
             const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyqRH0poMoImh_8FfXondrpcITooWGfhkcYSfSoe5fk_FARMf3RSQuVnsjracfEU6P1/exec";
             
             const payload = {

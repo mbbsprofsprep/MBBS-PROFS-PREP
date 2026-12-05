@@ -2427,26 +2427,53 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Strip internal runtime properties before exporting JSON
-        const pageState = typeof window.MPP_readLexicalState === 'function'
-         ? window.MPP_readLexicalState()
-         : { displayData: window.displayData || [], activeDeckQuestions: window.activeDeckQuestions || [] };
+                const pageState = typeof window.MPP_readLexicalState === 'function'
+            ? window.MPP_readLexicalState()
+            : {
+                isDeckMode: Boolean(window.isDeckMode),
+                displayData: window.displayData || [],
+                activeDeckQuestions: window.activeDeckQuestions || []
+            };
 
-     const filteredList = (Array.isArray(pageState.displayData) && pageState.displayData.length > 0)
-         ? pageState.displayData
-         : (Array.isArray(pageState.activeDeckQuestions) && pageState.activeDeckQuestions.length > 0 ? pageState.activeDeckQuestions : null);
+        let filteredList = null;
 
-     let sourceQna = loadedBank.qnaData;
-     if (filteredList && filteredList.length < loadedBank.qnaData.length) {
-         const allowedQids = new Set(
-             filteredList.map(x => String(x && x.q || '').trim().toUpperCase()).filter(Boolean)
-         );
-         const matched = loadedBank.qnaData.filter(item =>
-             item && allowedQids.has(String(item.q || '').trim().toUpperCase())
-         );
-         if (matched.length > 0) sourceQna = matched;
-     }
+        // 1. If in Deck Mode, use the filtered deck list
+        if (pageState.isDeckMode && Array.isArray(pageState.activeDeckQuestions) && pageState.activeDeckQuestions.length > 0) {
+            filteredList = pageState.activeDeckQuestions;
+        } else {
+            // 2. In Table Mode, read only the currently visible rows in #tableBody
+            const tbody = document.getElementById('tableBody');
+            if (tbody && Array.isArray(pageState.displayData) && pageState.displayData.length > 0) {
+                const visibleRows = Array.from(tbody.querySelectorAll('tr[data-index]')).filter(row => {
+                    return row.style.display !== 'none' &&
+                        !row.classList.contains('hidden') &&
+                        window.getComputedStyle(row).display !== 'none';
+                });
+                if (visibleRows.length > 0) {
+                    filteredList = visibleRows
+                        .map(row => pageState.displayData[Number(row.getAttribute('data-index'))])
+                        .filter(Boolean);
+                }
+            }
+            // 3. Fallback if displayData itself was filtered
+            if (!filteredList && Array.isArray(pageState.displayData) && pageState.displayData.length > 0) {
+                filteredList = pageState.displayData;
+            }
+        }
 
-     const cleanQna = sourceQna.map(item => {
+        let sourceQna = loadedBank.qnaData;
+        if (filteredList && filteredList.length < loadedBank.qnaData.length) {
+            const allowedQids = new Set(
+                filteredList.map(x => String(x && x.q || '').trim().toUpperCase()).filter(Boolean)
+            );
+            const matched = loadedBank.qnaData.filter(item =>
+                item && allowedQids.has(String(item.q || '').trim().toUpperCase())
+            );
+            if (matched.length > 0) sourceQna = matched;
+        }
+
+        const cleanQna = sourceQna.map(item => {
+
             const copy = { ...item };
             delete copy._imgMerged;
             delete copy._origAnsKey;

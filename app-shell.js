@@ -212,7 +212,94 @@ const neuroRecallAndMarkdownCSS = `
     html.dark .markdown-body h1, html.dark .markdown-body h2, html.dark .markdown-body h3 { color: #38bdf8; border-color: #1e293b; }
     html.dark .markdown-body h4, html.dark .markdown-body h5, html.dark .markdown-body h6 { color: #7dd3fc; }
 
-    .markdown-body p { margin-bottom: 0.9em; }
+    
+.markdown-body p { margin-bottom: 0.9em; }
+
+/* ===== MARKDOWN TABLE STYLING ===== */
+
+.markdown-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    margin: 1.25rem 0;
+    border-radius: 8px;
+}
+
+.markdown-body table {
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    margin: 1rem 0;
+    font-size: 0.88rem;
+    line-height: 1.6;
+}
+
+.markdown-body th,
+.markdown-body td {
+    border: 1px solid #cbd5e1;
+    padding: 12px 16px;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.markdown-body thead th {
+    background: #e0f2fe;
+    color: #075985;
+    font-weight: 800;
+}
+
+.markdown-body tbody tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+.markdown-body tbody tr:hover {
+    background: #f0f9ff;
+}
+
+/* DARK MODE */
+
+html.dark .markdown-body th,
+html.dark .markdown-body td {
+    border-color: #334155;
+}
+
+html.dark .markdown-body thead th {
+    background: #1e293b;
+    color: #7dd3fc;
+}
+
+html.dark .markdown-body tbody tr:nth-child(even) {
+    background: #0f172a;
+}
+
+html.dark .markdown-body tbody tr:hover {
+    background: #172554;
+}
+
+/* MOBILE OPTIMIZATION */
+
+@media (max-width: 640px) {
+    .markdown-body table {
+        font-size: 0.8rem;
+    }
+
+    .markdown-body th,
+    .markdown-body td {
+        padding: 9px 10px;
+    }
+}
+
+/* RESPONSIVE SVG DIAGRAMS */
+
+.markdown-body svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 1rem auto;
+}
+
+/* ===== END MARKDOWN TABLE STYLING ===== */
+
     .markdown-body ul { list-style-type: disc; margin-left: 1.5em; margin-bottom: 1em; }
     .markdown-body ol { list-style-type: decimal; margin-left: 1.5em; margin-bottom: 1em; }
     .markdown-body ul ul, .markdown-body ol ul { list-style-type: circle; margin-top: 0.35em; margin-bottom: 0.35em; }

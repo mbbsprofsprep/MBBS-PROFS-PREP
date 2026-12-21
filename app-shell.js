@@ -1835,7 +1835,7 @@ window.sharedRenderMarkdown = function(text) {
                 </div>`;
     });
 
-    let rawHtml = typeof marked !== 'undefined' ? marked.parse(processedText) : processedText;
+    let rawHtml = typeof marked !== 'undefined' ? marked.parse(processedText, { gfm: true, breaks: true }) : processedText;
     rawHtml = rawHtml.replace(/<table>/g, '<div class="markdown-table-wrapper"><table>').replace(/<\/table>/g, '</table></div>');
 
     rawHtml = rawHtml.replace(/@@MATH_(\d+)@@/g, (m, idx) => mathBlocks[Number(idx)]);
@@ -4770,7 +4770,8 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                     window.MPP_attachFanInteractions();
                 }
 
-                if (isAdmin) {
+                const isClinicalPage = Boolean(document.getElementById('uploadClinicalModal')) || window.location.pathname.includes('-clinical');
+                if (isAdmin && !isClinicalPage) {
                     const uCount = (window.MPP_undoStack || []).length;
                     const rCount = (window.MPP_redoStack || []).length;
                     const isMCQ = displayedQ.type === 'MCQ';

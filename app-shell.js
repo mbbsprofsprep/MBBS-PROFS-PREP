@@ -866,6 +866,28 @@ html.dark .markdown-body tbody tr:hover {
         cursor: pointer;
     }
     html.dark .admin-topic-chip-btn { background: #1e293b; border-color: #0284c7; color: #38bdf8; }
+
+    /* Classy Marks Distribution Box inside Theory Stems */
+    .mpp-marks-box {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 3px 10px;
+        border: 1px solid #bae6fd;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.78);
+        color: #0284c7;
+        font-weight: 700;
+        font-size: 0.85em;
+        line-height: 1.35;
+        font-style: italic;
+        box-shadow: 0 1px 2px rgba(2, 132, 199, 0.06);
+    }
+    html.dark .mpp-marks-box {
+        background: rgba(14, 165, 233, 0.12);
+        border-color: #0369a1;
+        color: #7dd3fc;
+        box-shadow: none;
+    }
 </style>
 `;
 document.head.insertAdjacentHTML('beforeend', neuroRecallAndMarkdownCSS);
@@ -6377,25 +6399,53 @@ STRICT OUTPUT FORMAT RULES:
 1. Return ONLY raw JavaScript object lines (and "// --- Section ... ---" comments). Do NOT wrap in markdown code fences (\`\`\`), do NOT include an outer array "[", and do NOT add conversational text.
 2. Each question MUST be on a single line in one of these exact schemas:
    - For Theory questions:
-     { q: "${ids.theoryPrefix}${ids.nextTheoryNum}", type: "Theory", stem: "<b>[LAQ]</b> Question text...", ans_key: "", chapter: "Exact Chapter Name", examBatch: "${forcedBatch || '2024 Batch Pre-Prof'}" },
+     { q: "${ids.theoryPrefix}${ids.nextTheoryNum}", type: "Theory", stem: "Question text...<br><span class='mpp-marks-box'>(2+2+3=7)</span>", ans_key: "", chapter: "Exact Chapter Name", examBatch: "${forcedBatch || '2024 Batch Pre-Prof'}" },
    - For MCQ questions:
      { q: "${ids.mcqPrefix}${ids.nextMcqNum}", type: "MCQ", stem: "Question stem...", options: ["Option A text", "Option B text", "Option C text", "Option D text"], ans_key: "${autoSolveMcq ? 'A' : ''}", chapter: "Exact Chapter Name", examBatch: "${forcedBatch || '2024 Batch Pre-Prof'}" },
 3. NUMBERING:
    - Start Theory IDs at ${ids.theoryPrefix}${ids.nextTheoryNum} and increment sequentially.
    - Start MCQ IDs at ${ids.mcqPrefix}${ids.nextMcqNum} and increment sequentially.
-4. CLEAN SHORT LABELS ([LAQ], [SAQ], [VSAQ]):
-   - NEVER include verbose headers like "Short Essay Question:", "Long Answer Question:", or "Short Answer Question:" inside the stem.
-   - Instead, keep type: "Theory" and prepend ONLY a bold tag at the start of the stem based on marks:
-     * <b>[LAQ]</b> for long / structured clinical vignette questions (>= 6 marks, or multi-part i, ii, iii questions).
-     * <b>[SAQ]</b> for short essay / short notes (3 to 5 marks, such as items under [5 x 3 = 15]).
-     * <b>[VSAQ]</b> for 1 to 2 mark questions.
-5. MARKS & SUB-PARTS:
-   - Keep multi-part sub-questions (i., ii., iii., iv.) inside the same single "stem" separated by <br>.
-   - Place the marks in bold at the end of the main stem or question, e.g., <b>(2+2+3 = 7 Marks)</b> or <b>(3 Marks)</b>.
-   - If a group header says "[5 x 3=15]" or "[5x3=15]", assign <b>(3 Marks)</b> to each individual question under that header.
+4. NO QUESTION-TYPE PREFIXES:
+   - NEVER prepend [LAQ], [SAQ], [VSAQ], "Short Essay Question:", "Long Answer Question:", or "Short Answer Question:" to the stem. The marks distribution box already makes the question weight clear.
+5. MARKS DISTRIBUTION BOX & SUB-PARTS:
+   - Keep multi-part sub-questions (i., ii., iii., iv., a., b., c.) inside the same single "stem" separated by <br>.
+   - Place the marks distribution on a new line at the very end of the stem inside a single-quoted span box: <br><span class='mpp-marks-box'>(1+1+3+3=8)</span> or <br><span class='mpp-marks-box'>(5 Marks)</span>.
+   - If a group header says "[5 x 3=15]" or "[5x3=15]", assign <br><span class='mpp-marks-box'>(3 Marks)</span> to each individual question under that header.
 6. EXAM BATCH CONSISTENCY:
    - ${forcedBatch
-        ? `You MUST set examBatch: "${forcedBatch}" on EVERY single question so Theory and MCQ papers match the exact same filter.`
+        ? `You MUST set examBatch: "${forcedBatch}" on EVERY single// Clean stem: strip [LAQ]/[SAQ]/[VSAQ] & verbose labels, format sub-questions, and box trailing marks
+                const isTheoryItem = /type\s*:\s*"Theory"/i.test(updated);
+                updated = updated.replace(/(stem\s*:\s*")((?:[^"\\]|\\.)*)(")/i, (full, pre, stemVal, suf) => {
+                    let s = stemVal.trim();
+
+                    // 1. Remove any [LAQ]/[SAQ]/[VSAQ] tags or verbose "Long/Short/Very Short Answer/Essay Question:" prefixes
+                    s = s.replace(
+                        /^(?:(?:<b>|\*\*)?\s*\[(?:LAQ|SAQ|VSAQ)\]\s*(?:<\/b>|\*\*)?\s*[:\-]?\s*|(?:<b>|\*\*)?\s*(?:Very\s+Short|Short|Long)\s+(?:Answer|Essay)\s+Questions?\s*[:\-]?\s*(?:<\/b>|\*\*)?\s*)+/i,
+                        ''
+                    ).trim();
+
+                    // 2. Auto-insert <br> before inline sub-questions (i., ii., a., b., a), b))
+                    s = s.replace(/\s+(?=(?:i|ii|iii|iv|v)\.\s+[A-Z])/g, '<br>');
+                    s = s.replace(/\s+(?=[a-f][\.\)]\s+[A-Z])/g, '<br>');
+                    s = s.replace(/(?:<br\s*\/?>\s*){2,}/gi, '<br>');
+
+                    // 3. Wrap trailing marks distribution into a classy rounded box (idempotent if already boxed)
+                    if (isTheoryItem && !/class=['"]mpp-marks-box['"]/i.test(s)) {
+                        s = s.replace(
+                            /(?:<br\s*\/?>|\s)*(?:<b>|\*\*)?\s*[\(\[]\s*((?:\d+(?:\.\d+)?\s*(?:\+|x|×|\*)\s*)+\d+(?:\.\d+)?(?:\s*=\s*\d+(?:\.\d+)?)?(?:\s*Marks?)?|\d+(?:\.\d+)?\s*(?:Marks?|M))\s*[\)\]]\s*(?:<\/b>|\*\*)?\s*\.?$/i,
+                            (m, marksCore) => {
+                                const cleanMarks = marksCore
+                                    .replace(/\s+/g, ' ')
+                                    .replace(/\s*([+=])\s*/g, '$1')
+                                    .trim();
+                                return `<br><span class='mpp-marks-box'>(${cleanMarks})</span>`;
+                            }
+                        );
+                    }
+
+                    return `${pre}${s}${suf}`;
+                });
+                 question so Theory and MCQ papers match the exact same filter.`
         : `Read the exam batch and exam name from Page 1 (e.g., "2024 Batch Pre-Prof") and apply that exact same examBatch string across all pages, even if Page 2+ has no header.`}
 7. CHAPTER MAPPING:
    - Map every question's "chapter" field strictly to the closest matching chapter from this active subject list (if a question spans two chapters, join them with " / "):
@@ -6547,20 +6597,7 @@ STRICT OUTPUT FORMAT RULES:
                     updated += ' },';
                 }
 
-                // Strip verbose "Short Essay Question:" / "Long Answer Question:"
-                updated = updated.replace(/(stem\s*:\s*")(?:\s*<b>\[(LAQ|SAQ|VSAQ)\]<\/b>\s*)?(?:Short\s+Essay\s+Question\s*[:\-]?\s*)/i, '$1<b>[SAQ]</b> ');
-                updated = updated.replace(/(stem\s*:\s*")(?:\s*<b>\[(LAQ|SAQ|VSAQ)\]<\/b>\s*)?(?:Long\s+(?:Answer|Essay)\s+Question\s*[:\-]?\s*)/i, '$1<b>[LAQ]</b> ');
-                updated = updated.replace(/(stem\s*:\s*")(?:\s*<b>\[(LAQ|SAQ|VSAQ)\]<\/b>\s*)?(?:Very\s+Short\s+Answer\s+Question\s*[:\-]?\s*)/i, '$1<b>[VSAQ]</b> ');
-
-                // Auto-insert <br> before inline sub-questions (i., ii., iii., iv., a), b), c))
-                updated = updated.replace(/\s+(?=(?:i|ii|iii|iv|v)\.\s+[A-Z])/g, '<br>');
-                updated = updated.replace(/\s+(?=[a-f][\.\)]\s+[A-Z])/g, '<br>');
-
-                // Ensure Theory items without a tag get [LAQ] or [SAQ]
-                if (/type\s*:\s*"Theory"/i.test(updated) && !/<b>\[(LAQ|SAQ|VSAQ)\]<\/b>/i.test(updated)) {
-                    const isLong = /<br>\s*(?:i\.|a[\.\)]|1\.)/i.test(updated) || /=\s*(?:[6-9]|1\d|2\d)\s*Marks?/i.test(updated);
-                    updated = updated.replace(/(stem\s*:\s*")/i, `$1<b>[${isLong ? 'LAQ' : 'SAQ'}]</b> `);
-                }
+               
 
                 // Force synchronize examBatch if selected in dropdown
                 if (forcedBatch) {
@@ -6738,8 +6775,8 @@ STRICT OUTPUT FORMAT RULES:
                     <button type="button" id="mpp-ai-upload-btn" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(37,99,235,0.35);">
                         📤 Upload & Transcribe Paper (JPG/PNG/PDF)
                     </button>
-                    <button type="button" id="mpp-ai-clean-sync-btn" title="Convert verbose Short/Long Question labels to [SAQ]/[LAQ] and sync selected Exam Batch" style="background:#0f766e;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-weight:600;font-size:11.5px;cursor:pointer;">
-                        ✨ Clean [SAQ]/[LAQ] & Sync Batch
+                    <button type="button" id="mpp-ai-clean-sync-btn" title="Remove [LAQ]/[SAQ] prefixes, box marks distribution, and sync selected Exam Batch" style="background:#0f766e;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-weight:600;font-size:11.5px;cursor:pointer;">
+                        ✨ Clean Format & Sync Batch
                     </button>
                 </div>
             </div>

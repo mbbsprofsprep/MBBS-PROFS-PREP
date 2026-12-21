@@ -6413,40 +6413,8 @@ STRICT OUTPUT FORMAT RULES:
    - If a group header says "[5 x 3=15]" or "[5x3=15]", assign <br><span class='mpp-marks-box'>(3 Marks)</span> to each individual question under that header.
 6. EXAM BATCH CONSISTENCY:
    - ${forcedBatch
-        ? `You MUST set examBatch: "${forcedBatch}" on EVERY single// Clean stem: strip [LAQ]/[SAQ]/[VSAQ] & verbose labels, format sub-questions, and box trailing marks
-                const isTheoryItem = /type\s*:\s*"Theory"/i.test(updated);
-                updated = updated.replace(/(stem\s*:\s*")((?:[^"\\]|\\.)*)(")/i, (full, pre, stemVal, suf) => {
-                    let s = stemVal.trim();
-
-                    // 1. Remove any [LAQ]/[SAQ]/[VSAQ] tags or verbose "Long/Short/Very Short Answer/Essay Question:" prefixes
-                    s = s.replace(
-                        /^(?:(?:<b>|\*\*)?\s*\[(?:LAQ|SAQ|VSAQ)\]\s*(?:<\/b>|\*\*)?\s*[:\-]?\s*|(?:<b>|\*\*)?\s*(?:Very\s+Short|Short|Long)\s+(?:Answer|Essay)\s+Questions?\s*[:\-]?\s*(?:<\/b>|\*\*)?\s*)+/i,
-                        ''
-                    ).trim();
-
-                    // 2. Auto-insert <br> before inline sub-questions (i., ii., a., b., a), b))
-                    s = s.replace(/\s+(?=(?:i|ii|iii|iv|v)\.\s+[A-Z])/g, '<br>');
-                    s = s.replace(/\s+(?=[a-f][\.\)]\s+[A-Z])/g, '<br>');
-                    s = s.replace(/(?:<br\s*\/?>\s*){2,}/gi, '<br>');
-
-                    // 3. Wrap trailing marks distribution into a classy rounded box (idempotent if already boxed)
-                    if (isTheoryItem && !/class=['"]mpp-marks-box['"]/i.test(s)) {
-                        s = s.replace(
-                            /(?:<br\s*\/?>|\s)*(?:<b>|\*\*)?\s*[\(\[]\s*((?:\d+(?:\.\d+)?\s*(?:\+|x|×|\*)\s*)+\d+(?:\.\d+)?(?:\s*=\s*\d+(?:\.\d+)?)?(?:\s*Marks?)?|\d+(?:\.\d+)?\s*(?:Marks?|M))\s*[\)\]]\s*(?:<\/b>|\*\*)?\s*\.?$/i,
-                            (m, marksCore) => {
-                                const cleanMarks = marksCore
-                                    .replace(/\s+/g, ' ')
-                                    .replace(/\s*([+=])\s*/g, '$1')
-                                    .trim();
-                                return `<br><span class='mpp-marks-box'>(${cleanMarks})</span>`;
-                            }
-                        );
-                    }
-
-                    return `${pre}${s}${suf}`;
-                });
-                 question so Theory and MCQ papers match the exact same filter.`
-        : `Read the exam batch and exam name from Page 1 (e.g., "2024 Batch Pre-Prof") and apply that exact same examBatch string across all pages, even if Page 2+ has no header.`}
+        ? `You MUST set examBatch: "${forcedBatch}" on  so Theory and MCQ papers match the exact same filter.`
+        : `Read the exam batch and exam name from Page 1 (e.g., "2024 Batch EVERY single questionPre-Prof") and apply that exact same examBatch string across all pages, even if Page 2+ has no header.`}
 7. CHAPTER MAPPING:
    - Map every question's "chapter" field strictly to the closest matching chapter from this active subject list (if a question spans two chapters, join them with " / "):
      ${chapters.length ? JSON.stringify(chapters) : '["General", "Forensic Medicine", "Toxicology"]'}

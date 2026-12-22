@@ -5016,7 +5016,15 @@ if ('serviceWorker' in navigator) {
                         📚 Copy Units / Curriculum from Deoghar
                     </button>
                 </div>
-
+<div class="p-3.5 rounded-xl bg-orange-50/70 dark:bg-slate-800/60 border border-orange-200 dark:border-orange-800/60 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-extrabold text-orange-800 dark:text-orange-300">🏷️ Fix Existing Question IDs</div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400">Renames wrong prefixes (e.g. DGT &rarr; KLT / DGM &rarr; KLM) for this college</div>
+                    </div>
+                    <button type="button" onclick="window.MPP_fixExistingBankPrefixes(this)" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white border-none text-xs font-extrabold cursor-pointer shrink-0">
+                        Fix IDs
+                    </button>
+                </div>
                 <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
                     <div>
                         <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Local IndexedDB Cache</div>
@@ -5155,7 +5163,68 @@ if ('serviceWorker' in navigator) {
             });
         } catch (e) {}
     };
+window.MPP_fixExistingBankPrefixes = async function(btn) {
+        if (!window.isUserAdmin()) return alert("Admin access required.");
+        const { college, subjectKey } = window.MPP_getVaultKeys();
+        const { theoryPrefix, mcqPrefix } = window.MPP_getCollegePrefix(college);
 
+        if (!confirm(`Rename all Theory IDs to ${theoryPrefix}1..N and MCQ IDs to ${mcqPrefix}1..N in ${college}/${subjectKey}?`)) return;
+
+        const origText = btn ? btn.innerText : "";
+        if (btn) { btn.innerText = "Fixing..."; btn.disabled = true; }
+
+        try {
+            const { dbInstance } = await window.MPP_ensureProfsFirebase();
+            const { ref, get, update } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
+            const { loadedBank } = await window.MPP_getFirebaseFirstBankData();
+            if (!loadedBank || !Array.isArray(loadedBank.qnaData) || loadedBank.qnaData.length === 0) {
+                throw new Error("No questions found to rename.");
+            }
+
+            let tSeq = 1, mSeq = 1;
+            const renameMap = {};
+            const updatedQna = loadedBank.qnaData.map(item => {
+                const oldId = String(item.q || '').trim();
+                const isMcq = item.type === 'MCQ';
+                const numMatch = oldId.match(/(\d+)$/);
+                const num = numMatch ? parseInt(numMatch[1], 10) : (isMcq ? mSeq : tSeq);
+                const newId = isMcq ? `${mcqPrefix}${num}` : `${theoryPrefix}${num}`;
+                if (isMcq) mSeq = Math.max(mSeq, num + 1);
+                else tSeq = Math.max(tSeq, num + 1);
+                if (oldId && oldId !== newId) renameMap[oldId] = newId;
+                return { ...item, q: newId };
+            });
+
+            // Migrate any saved answers under the old QIDs so no explanations are lost
+            const ansSnap = await get(ref(dbInstance, `answers/${college}/${subjectKey}`)).catch(() => null);
+            if (ansSnap && ansSnap.exists()) {
+                const ansObj = ansSnap.val() || {};
+                const ansUpdates = {};
+                Object.keys(renameMap).forEach(oldId => {
+                    const newId = renameMap[oldId];
+                    if (ansObj[oldId] && !ansObj[newId]) {
+                        ansUpdates[`answers/${college}/${subjectKey}/${newId}`] = ansObj[oldId];
+                    }
+                });
+                if (Object.keys(ansUpdates).length > 0) {
+                    await update(ref(dbInstance), ansUpdates);
+                }
+            }
+
+            const resInfo = await window.MPP_uploadBankPayloadToFirebase(college, subjectKey, {
+                collegeName: loadedBank.collegeName,
+                curriculumData: loadedBank.curriculumData,
+                qnaData: updatedQna
+            });
+
+            alert(`✅ Renamed ${Object.keys(renameMap).length} IDs in ${college}/${resInfo.normSubKey} to ${theoryPrefix}/${mcqPrefix}!`);
+            if (typeof window.fetchQuestions === 'function') await window.fetchQuestions();
+        } catch (err) {
+            alert("❌ " + err.message);
+        } finally {
+            if (btn) { btn.innerText = origText; btn.disabled = false; }
+        }
+    };
     window.MPP_clearLocalBankCache = async function() {
         try {
             const db = await openVaultIDB();
@@ -6042,14 +6111,18 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             let updatedCount = 0;
 
             if (mode === 'auto-number') {
-                // Find highest existing Theory (e.g. DGT114) and MCQ (e.g. DGM90) numbers
+                // Always use the target college's official prefix (DL/KL/DG/PT/etc.) + T/M
                 let maxT = 0, maxM = 0;
-                let prefixT = "DGT", prefixM = "DGM";
+                const pfxInfo = typeof window.MPP_getCollegePrefix === 'function'
+                    ? window.MPP_getCollegePrefix(college)
+                    : { theoryPrefix: 'T', mcqPrefix: 'M' };
+                const prefixT = pfxInfo.theoryPrefix;
+                const prefixM = pfxInfo.mcqPrefix;
                 finalQna.forEach(item => {
                     const mT = String(item.q).match(/^([A-Z]*T)(\d+)$/i);
-                    if (mT) { prefixT = mT[1].toUpperCase(); maxT = Math.max(maxT, parseInt(mT[2], 10)); }
+                    if (mT) maxT = Math.max(maxT, parseInt(mT[2], 10));
                     const mM = String(item.q).match(/^([A-Z]*M)(\d+)$/i);
-                    if (mM) { prefixM = mM[1].toUpperCase(); maxM = Math.max(maxM, parseInt(mM[2], 10)); }
+                    if (mM) maxM = Math.max(maxM, parseInt(mM[2], 10));
                 });
 
                 newItems.forEach(item => {
@@ -6329,69 +6402,90 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
         });
         return Array.from(batches).sort((a, b) => b.localeCompare(a));
     };
-    // 2. Universal College Prefix & Next ID Detector (Supports T/M, DGT/DGM, KLT/KLM, DT/DM, PT/PM, etc.)
-    window.MPP_getNextQuestionIds = function () {
+    // 2. Official 23-AIIMS Prefix Map & Next ID Detector (Always uses the active college's code)
+    window.MPP_AIIMS_PREFIX_MAP = {
+        newdelhi: 'DL',
+        delhi: 'DL',
+        bhopal: 'BP',
+        bhubaneswar: 'BB',
+        bhubaneshwar: 'BB',
+        bbsr: 'BB',
+        jodhpur: 'JD',
+        patna: 'PT',
+        raipur: 'RP',
+        rishikesh: 'RK',
+        raebareli: 'RB',
+        raibareli: 'RB',
+        mangalagiri: 'MG',
+        mangalgiri: 'MG',
+        nagpur: 'NG',
+        gorakhpur: 'GK',
+        kalyani: 'KL',
+        bathinda: 'BT',
+        bhatinda: 'BT',
+        deoghar: 'DG',
+        bibinagar: 'BN',
+        bilaspur: 'BL',
+        guwahati: 'GH',
+        rajkot: 'RJ',
+        jammu: 'JM',
+        madurai: 'MD',
+        awantipora: 'AW',
+        rewari: 'RW',
+        majra: 'RW',
+        majrarewari: 'RW',
+        darbhanga: 'DB'
+    };
+
+    window.MPP_getCollegePrefix = function (customCollege) {
+        let rawCollege = customCollege;
+        if (!rawCollege) {
+            const targetInput = document.getElementById('mpp-snippet-target-path')?.value || '';
+            if (targetInput.includes('/')) {
+                rawCollege = targetInput.split('/')[0].trim();
+            }
+        }
+        if (!rawCollege && typeof window.MPP_getVaultKeys === 'function') {
+            rawCollege = window.MPP_getVaultKeys().college;
+        }
+        if (!rawCollege) {
+            const params = new URLSearchParams(window.location.search);
+            rawCollege = window.COLLEGE_CODE || params.get('college') || 'deoghar';
+        }
+
+        const norm = String(rawCollege).toLowerCase().replace(/aiims/g, '').replace(/[^a-z]/g, '');
+        let base = window.MPP_AIIMS_PREFIX_MAP[norm];
+        if (!base) {
+            const matchedKey = Object.keys(window.MPP_AIIMS_PREFIX_MAP).find(k => norm.includes(k));
+            base = matchedKey ? window.MPP_AIIMS_PREFIX_MAP[matchedKey] : '';
+        }
+
+        return {
+            base,
+            theoryPrefix: base + 'T',
+            mcqPrefix: base + 'M'
+        };
+    };
+
+    window.MPP_getNextQuestionIds = function (customCollege) {
         const list = Array.isArray(window.qnaData) ? window.qnaData : [];
         let maxTheory = 0;
         let maxMcq = 0;
-        const theoryPrefixCounts = {};
-        const mcqPrefixCounts = {};
 
         list.forEach(item => {
             const qId = String(item?.q || '').trim();
-            // [A-Z]*T matches "T78", "DGT12", "KLT5", "DT9", "PT1", etc.
             const tMatch = qId.match(/^([A-Z]*T)(\d+)$/i);
             const mMatch = qId.match(/^([A-Z]*M)(\d+)$/i);
-
             if (tMatch) {
-                const pfx = tMatch[1].toUpperCase();
                 const num = parseInt(tMatch[2], 10);
-                theoryPrefixCounts[pfx] = (theoryPrefixCounts[pfx] || 0) + 1;
                 if (num > maxTheory) maxTheory = num;
             } else if (mMatch) {
-                const pfx = mMatch[1].toUpperCase();
                 const num = parseInt(mMatch[2], 10);
-                mcqPrefixCounts[pfx] = (mcqPrefixCounts[pfx] || 0) + 1;
                 if (num > maxMcq) maxMcq = num;
             }
         });
 
-        // Pick the dominant prefix already used in this subject's question bank
-        const getDominantPrefix = (countsObj) => {
-            const entries = Object.entries(countsObj);
-            if (!entries.length) return null;
-            entries.sort((a, b) => b[1] - a[1]);
-            return entries[0][0];
-        };
-
-        let theoryPrefix = getDominantPrefix(theoryPrefixCounts);
-        let mcqPrefix = getDominantPrefix(mcqPrefixCounts);
-
-        // If a bank only has Theory so far (e.g., "KLT" or "T"), derive the MCQ prefix ("KLM" or "M") automatically
-        if (theoryPrefix && !mcqPrefix) {
-            mcqPrefix = theoryPrefix.replace(/T$/i, 'M');
-        } else if (mcqPrefix && !theoryPrefix) {
-            theoryPrefix = mcqPrefix.replace(/M$/i, 'T');
-        }
-
-        // Fallback if creating a brand-new empty subject bank
-        if (!theoryPrefix || !mcqPrefix) {
-            const pathHint = String(
-                window.currentCollege ||
-                document.querySelector('#mpp-cloud-vault-modal')?.innerText ||
-                location.pathname
-            ).toLowerCase();
-
-            let base = '';
-            if (pathHint.includes('kalyani')) base = 'KL';
-            else if (pathHint.includes('patna')) base = 'P';
-            else if (pathHint.includes('delhi')) base = 'D';
-            else if (pathHint.includes('deoghar')) base = 'DG';
-
-            theoryPrefix = theoryPrefix || (base + 'T');
-            mcqPrefix = mcqPrefix || (base + 'M');
-        }
-
+        const { theoryPrefix, mcqPrefix } = window.MPP_getCollegePrefix(customCollege);
         return {
             theoryPrefix,
             mcqPrefix,

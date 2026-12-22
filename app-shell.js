@@ -6759,7 +6759,12 @@ STRICT OUTPUT FORMAT RULES:
                     }
             updated += ' },';
                 }
-
+// Auto-fix Markdown [url](url) links and convert double quotes inside HTML tags (<img src="...">) to single quotes
+                updated = updated.replace(/\[(https?:\/\/[^\]]+)\]\((https?:\/\/[^\)]+)\)/gi, '$2');
+                updated = updated.replace(/<([a-z][a-z0-9]*)(\s[^>]*?)>/gi, (tagMatch, tagName, attrs) => {
+                    const fixedAttrs = attrs.replace(/(\s[a-z0-9_-]+)\s*=\s*"([^"]*)"/gi, "$1='$2'");
+                    return `<${tagName}${fixedAttrs}>`;
+                });
                 // Clean stem: strip [LAQ]/[SAQ]/[VSAQ] & verbose labels, format sub-questions, and box trailing marks
                 const isTheoryItem = /type\s*:\s*"Theory"/i.test(updated);
                 updated = updated.replace(/(stem\s*:\s*")((?:[^"\\]|\\.)*)(")/i, (full, pre, stemVal, suf) => {

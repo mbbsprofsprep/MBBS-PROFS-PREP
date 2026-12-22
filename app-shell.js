@@ -5012,6 +5012,9 @@ if ('serviceWorker' in navigator) {
                     <button id="btn-vault-sync-current" onclick="window.MPP_syncCurrentPageToFirebase(this)" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs uppercase tracking-wider border-none cursor-pointer shadow-md transition-all">
                         ☁️ Sync This Subject to Firebase Now
                     </button>
+                    <button id="btn-vault-sync-curriculum" onclick="window.MPP_syncCurriculumFromMaster(this)" class="w-full mt-2 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs uppercase tracking-wider border-none cursor-pointer shadow-md transition-all">
+                        📚 Copy Units / Curriculum from Deoghar
+                    </button>
                 </div>
 
                 <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
@@ -5370,7 +5373,90 @@ if ('serviceWorker' in navigator) {
             if (btn) { btn.innerText = origText; btn.disabled = false; }
         }
     };
+// Fetch grouped { unit, chapters } curriculum template from master college (Deoghar -> Delhi -> Patna)
+    window.MPP_fetchMasterCurriculum = async function(subjectKey, candidateKeys, currentCollege) {
+        try {
+            const { dbInstance } = await window.MPP_ensureProfsFirebase();
+            const { ref, get } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
+            const masterColleges = ['deoghar', 'delhi', 'patna'].filter(c => c !== String(currentCollege || '').toLowerCase());
+            const keysToTry = Array.isArray(candidateKeys) && candidateKeys.length ? candidateKeys : [subjectKey];
 
+            for (const col of masterColleges) {
+                for (const k of keysToTry) {
+                    const snap = await get(ref(dbInstance, `question_banks/${col}/${k}/curriculumData`)).catch(() => null);
+                    if (snap && snap.exists()) {
+                        const raw = snap.val();
+                        const arr = Array.isArray(raw) ? raw : Object.values(raw || {});
+                        const grouped = arr
+                            .filter(g => g && typeof g === 'object' && g.unit && g.chapters)
+                            .map(g => ({
+                                unit: String(g.unit),
+                                chapters: (Array.isArray(g.chapters) ? g.chapters : Object.values(g.chapters || {})).map(c => String(c))
+                            }));
+                        if (grouped.length > 0) return grouped;
+                    }
+                }
+            }
+        } catch (e) {}
+        return null;
+    };
+
+    // 1-Click Fix: Copy grouped Units/Curriculum from Deoghar into current college without touching questions
+    window.MPP_syncCurriculumFromMaster = async function(btn) {
+        if (!window.isUserAdmin()) return alert("Admin access required.");
+        const { college, subjectKey, candidateKeys } = window.MPP_getVaultKeys();
+        const origText = btn ? btn.innerText : "";
+        if (btn) { btn.innerText = "⏳ Copying Units from Deoghar..."; btn.disabled = true; }
+
+        try {
+            const masterCurriculum = await window.MPP_fetchMasterCurriculum(subjectKey, candidateKeys, college);
+            if (!masterCurriculum || masterCurriculum.length === 0) {
+                throw new Error(`No grouped Unit curriculum found for ${subjectKey} in Deoghar/Delhi/Patna.`);
+            }
+
+            const { loadedBank } = await window.MPP_getFirebaseFirstBankData();
+            const currentQna = (loadedBank && Array.isArray(loadedBank.qnaData) && loadedBank.qnaData.length > 0)
+                ? loadedBank.qnaData
+                : (Array.isArray(window.qnaData) ? window.qnaData : []);
+
+            if (currentQna.length === 0) {
+                throw new Error("No questions found in this subject bank yet.");
+            }
+
+            // Keep any extra chapters already used in this college that aren't in Deoghar's template
+            const mergedCurriculum = JSON.parse(JSON.stringify(masterCurriculum));
+            const chapSet = new Set();
+            mergedCurriculum.forEach(g => (g.chapters || []).forEach(c => chapSet.add(c)));
+
+            const extraChaps = [];
+            currentQna.forEach(item => {
+                const chList = Array.isArray(item.chapter) ? item.chapter : [item.chapter];
+                chList.forEach(ch => {
+                    if (ch && !chapSet.has(ch)) {
+                        chapSet.add(ch);
+                        extraChaps.push(ch);
+                    }
+                });
+            });
+            if (extraChaps.length > 0) {
+                extraChaps.sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
+                mergedCurriculum.push({ unit: 'Additional Chapters', chapters: extraChaps });
+            }
+
+            const resInfo = await window.MPP_uploadBankPayloadToFirebase(college, subjectKey, {
+                collegeName: (loadedBank && loadedBank.collegeName) || window.COLLEGE_NAME || `AIIMS ${college.toUpperCase()}`,
+                curriculumData: mergedCurriculum,
+                qnaData: currentQna
+            });
+
+            alert(`✅ Copied ${mergedCurriculum.length} Units into ${college}/${resInfo.normSubKey} (${resInfo.count} Qs preserved)!`);
+            if (typeof window.fetchQuestions === 'function') await window.fetchQuestions();
+        } catch (err) {
+            alert("❌ " + err.message);
+        } finally {
+            if (btn) { btn.innerText = origText; btn.disabled = false; }
+        }
+    };
     // Smart Multi-File JSON Uploader (Detects ed8 anywhere in filename: before _aiims_, before _data, or after _data!)
     window.MPP_handleBulkJsonFiles = async function(fileList) {
         if (!fileList || fileList.length === 0) return;
@@ -5931,6 +6017,17 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                 };
             }
 
+            // If curriculum is empty or flat strings, auto-borrow grouped { unit, chapters } from Deoghar
+            if (
+                (!Array.isArray(existingBank.curriculumData) || existingBank.curriculumData.length === 0 || typeof existingBank.curriculumData[0] === 'string') &&
+                typeof window.MPP_fetchMasterCurriculum === 'function'
+            ) {
+                const masterCurr = await window.MPP_fetchMasterCurriculum(subjectKey, candidateKeys, college);
+                if (masterCurr && masterCurr.length > 0) {
+                    existingBank.curriculumData = masterCurr;
+                }
+            }
+
             // Save backup for 1-Click Undo
             window.MPP_lastBatchBackup = {
                 college,
@@ -6310,7 +6407,11 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             if (Array.isArray(window.curriculumData)) {
                 window.curriculumData.forEach(c => {
                     if (typeof c === 'string') chapters.add(c.trim());
-                    else if (c && (c.chapter || c.name || c.title)) chapters.add(String(c.chapter || c.name || c.title).trim());
+                    else if (c && Array.isArray(c.chapters)) {
+                        c.chapters.forEach(ch => { if (ch) chapters.add(String(ch).trim()); });
+                    } else if (c && (c.chapter || c.name || c.title)) {
+                        chapters.add(String(c.chapter || c.name || c.title).trim());
+                    }
                 });
             } else if (typeof window.curriculumData === 'object') {
                 Object.keys(window.curriculumData).forEach(k => {

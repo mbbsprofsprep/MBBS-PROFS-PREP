@@ -2222,6 +2222,7 @@ export function bootQBankEngine({ mode = "review" } = {}) {
 
     // React to Auth / Feature Flags / Bookmarks / Admin Ready
     onStoreChange("auth", () => loadAllSubjectData());
+    onStoreChange("nativeStudyRefresh",uid=>{loadUserNotes().then(notes=>{if(MPPStore.user?.uid!==uid)return;QB.userNotes=notes||{};if(QB.deckOpen)renderDeckCard();}).catch(()=>{});});
     onStoreChange("flags", () => {
         recomputeRepeatCounts();
         renderTableFresh();

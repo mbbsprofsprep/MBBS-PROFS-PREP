@@ -7471,15 +7471,15 @@ STRICT OUTPUT FORMAT RULES:
         if (!document.getElementById('qnaTable')) return;
         const { uid, college, subjectKey, cacheKey, indexKey, fbSolvedPath, fbIndexPath } = window.MPP_getSolvedKeys();
 
+        const ownerKey=uid+'|'+college+'|'+subjectKey;
+        if(window.MPP_solvedOwnerKey!==ownerKey){window.MPP_solvedOwnerKey=ownerKey;window.MPP_userSolved={};window.MPP_studyStates={};window.MPP_resumeCheckedForSubject=false;}
         const localCache = localStorage.getItem(cacheKey);
         if (localCache) {
             try { window.MPP_userSolved = JSON.parse(localCache) || {}; } catch (e) {}
         }
 
         let savedPos = parseSavedPos(localStorage.getItem(indexKey));
-        if (isNaN(savedPos.index) || savedPos.index <= 0) {
-            savedPos = parseSavedPos(localStorage.getItem(`mpp_index_device_${college}_${subjectKey}`));
-        }
+        if(uid==='guest'&&(isNaN(savedPos.index)||savedPos.index<=0))savedPos=parseSavedPos(localStorage.getItem(`mpp_index_device_${college}_${subjectKey}`));
 
         if (uid !== 'guest') {
             try {
@@ -7491,6 +7491,7 @@ STRICT OUTPUT FORMAT RULES:
                     get(ref(dbInstance, fbIndexPath)).catch(() => null)
                 ]);
 
+                if(window.MPP_getSolvedKeys().uid!==uid||window.MPP_solvedOwnerKey!==ownerKey)return;
                 if (solvedSnap) {
                     const cloudSolved = solvedSnap.val() || {};
                     window.MPP_userSolved = {}; window.MPP_studyStates = {};
@@ -7501,9 +7502,9 @@ STRICT OUTPUT FORMAT RULES:
                     localStorage.setItem(cacheKey, JSON.stringify(window.MPP_userSolved));
                 }
 
-                if ((isNaN(savedPos.index) || savedPos.index <= 0) && idxSnap && idxSnap.exists()) {
+                if (idxSnap && idxSnap.exists()) {
                     const cloudIdx = parseInt(idxSnap.val(), 10);
-                    if (!isNaN(cloudIdx) && cloudIdx > 0) {
+                    if (!isNaN(cloudIdx) && cloudIdx >= 0) {
                         savedPos = { index: cloudIdx, qid: "" };
                         localStorage.setItem(indexKey, JSON.stringify(savedPos));
                     }
@@ -7859,6 +7860,12 @@ STRICT OUTPUT FORMAT RULES:
         setTimeout(installMedPYQDeckHooks, 400);
     }
     window.addEventListener('load', () => setTimeout(installMedPYQDeckHooks, 400));
+    // Refresh the canonical bank when returning from another tab/device action.
+    // Native data only; ordinary users never make a shared-service request here.
+    let lastNativeRefresh=0;
+    function refreshNativeStudy(){if(document.hidden||!window.currentUserObj?.uid||!document.getElementById('qnaTable')||Date.now()-lastNativeRefresh<5000)return;lastNativeRefresh=Date.now();window.MPP_loadSolvedAndResumeState().catch(console.warn);}
+    document.addEventListener('visibilitychange',refreshNativeStudy);
+    window.addEventListener('pageshow',event=>{if(event.persisted)refreshNativeStudy();});
 })();
 /* ============================================================================
    SECTION 20: TEEN PATTI LINKER EXPORT — COPY ONLY Qs & OPTIONS (777PANKAJ)

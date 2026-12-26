@@ -200,8 +200,6 @@
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
-        import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
-
         const firebaseConfig = {
             apiKey: "AIzaSyDvPdEhkK1VDkuAqIhlSXPL2MXxlv7Mo9c",
             authDomain: "mbbs-profs-prep48c.firebaseapp.com",
@@ -214,10 +212,25 @@
         const fbApp = initializeApp(firebaseConfig);
         const auth = getAuth(fbApp);
         const db = getDatabase(fbApp);
-        const functions = getFunctions(fbApp, "us-central1");
-        const createOrder = httpsCallable(functions, "createProfsOrder");
-        const verifyOrder = httpsCallable(functions, "verifyProfsOrder");
-        const orderStatus = httpsCallable(functions, "profsOrderStatus");
+        // Shared payment backend is hosted in MedPYQ Blaze; this page stays on Profs Spark.
+        const PAYMENT_API = 'https://us-central1-medpyq-elearning.cloudfunctions.net/profsPaymentApi';
+        async function paymentRequest(action,data) {
+            const nativeUser = auth.currentUser;
+            if (!nativeUser) throw Error('Please sign in.');
+            const token=await nativeUser.getIdToken();
+            const response=await fetch(PAYMENT_API,{
+                method:'POST',credentials:'omit',cache:'no-store',
+                headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+                body:JSON.stringify({action,data})
+            });
+            const result=await response.json();
+            if(!response.ok)throw Error(result.error||'Unable to confirm payment.');
+            if(auth.currentUser?.uid!==nativeUser.uid)throw Error('Session changed.');
+            return {data:result};
+        }
+        const createOrder=data=>paymentRequest('create',data);
+        const verifyOrder=data=>paymentRequest('verify',data);
+        const orderStatus=data=>paymentRequest('status',data);
 
         window.handleCheckoutLogin = (btn) => {
             const e = document.getElementById('checkout-email').value;

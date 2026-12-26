@@ -478,7 +478,7 @@ if (inst.id === 'deoghar' && year.id === '2') {
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, set, update, onValue, remove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
         const firebaseConfig = {
@@ -603,9 +603,21 @@ if (inst.id === 'deoghar' && year.id === '2') {
             window.currentUserObj = user;
             const sharedEntry=document.getElementById('shared-study-entry');
             sharedEntry.hidden=true;sharedEntry.style.display='none';
+            // Verification is initiated only by the user from the existing study link workflow.
+            if(user&&new URLSearchParams(location.search).get('verifyStudy')==='1'){
+                try{
+                    await user.reload();
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    if(!user.emailVerified&&confirm('Send a verification email to '+user.email+' to connect your study progress?')){
+                        await sendEmailVerification(user);
+                        alert('Verification email sent. Open the email link, then return to MedPYQ and retry the study connection.');
+                    }else if(user.emailVerified){alert('Email verified. Return to MedPYQ and retry the study connection.');}
+                    history.replaceState(null,'',location.pathname);
+                }catch(e){alert('Email verification failed: '+e.message);}
+            }
             if(user?.emailVerified){
                 (async()=>{try{
-                    const token=await user.getIdToken();
+                    const token=await user.getIdToken(true);
                     const response=await fetch('https://us-central1-medpyq-elearning.cloudfunctions.net/sharedStudyAccess',{method:'POST',headers:{Authorization:'Bearer '+token}});
                     const result=response.ok?await response.json():null;
                     if(auth.currentUser?.uid===user.uid&&result?.eligible===true){sharedEntry.hidden=false;sharedEntry.style.display='block';}

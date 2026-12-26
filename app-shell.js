@@ -7240,6 +7240,7 @@ STRICT OUTPUT FORMAT RULES:
     }
 
     window.MPP_userSolved = {};
+    window.MPP_studyStates = {};
     window.MPP_attemptFilter = 'all';
     window.tempSavedIndex = 0;
     window.MPP_resumeCheckedForSubject = false;
@@ -7490,12 +7491,12 @@ STRICT OUTPUT FORMAT RULES:
                     get(ref(dbInstance, fbIndexPath)).catch(() => null)
                 ]);
 
-                if (solvedSnap && solvedSnap.exists()) {
+                if (solvedSnap) {
                     const cloudSolved = solvedSnap.val() || {};
-                    for (const qid in cloudSolved) {
-                        if (cloudSolved[qid] && cloudSolved[qid].ans) {
-                            window.MPP_userSolved[qid] = cloudSolved[qid].ans;
-                        }
+                    window.MPP_userSolved = {}; window.MPP_studyStates = {};
+                    for (const [qid,record] of Object.entries(cloudSolved)) {
+                        if (/^[A-F]$/.test(record?.ans||'')) window.MPP_userSolved[qid] = record.ans;
+                        else if (['read','left','correct','wrong'].includes(record?.state)) window.MPP_studyStates[qid] = record.state;
                     }
                     localStorage.setItem(cacheKey, JSON.stringify(window.MPP_userSolved));
                 }
@@ -7514,7 +7515,7 @@ STRICT OUTPUT FORMAT RULES:
         const qMap = new Map();
         (st.qnaData || []).forEach(q => { if (q && q.q) qMap.set(String(q.q).trim(), q); });
 
-        const nextStatus = { ...(st.deckStatus || {}) };
+        const nextStatus = { ...window.MPP_studyStates };
         Object.keys(window.MPP_userSolved).forEach(qid => {
             const picked = window.MPP_userSolved[qid];
             const qObj = qMap.get(qid) || (window.MPP_resolveQuestionByQid ? window.MPP_resolveQuestionByQid(qid) : null);
@@ -7553,7 +7554,7 @@ STRICT OUTPUT FORMAT RULES:
     window.MPP_resetAnswer = function(qid) {
         if (!qid) return;
         const cleanQid = String(qid).trim();
-        delete window.MPP_userSolved[cleanQid];
+        delete window.MPP_userSolved[cleanQid]; delete window.MPP_studyStates[cleanQid];
 
         const st = getPageDeckState();
         if (st.deckStatus && st.deckStatus[cleanQid]) {
@@ -7669,6 +7670,33 @@ STRICT OUTPUT FORMAT RULES:
         }
         if (window.MPP_medpyqHooksInstalled) return;
         window.MPP_medpyqHooksInstalled = true;
+        // Native and Combined Study use the same solved path (including read/left).
+        let studyTimer;
+        function markNativeStudy(q,state){
+            const {uid,fbSolvedPath}=window.MPP_getSolvedKeys();
+            const id=String(q?.q||'').trim();
+            if(uid==='guest'||!id||window.MPP_userSolved[id]||['correct','wrong','left'].includes(window.MPP_studyStates[id])||(state==='read'&&window.MPP_studyStates[id]))return;
+            window.MPP_studyStates[id]=state;
+            import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js").then(async ({ref,runTransaction})=>{
+                const {dbInstance}=await window.MPP_ensureProfsFirebase();
+                await runTransaction(ref(dbInstance,fbSolvedPath+'/'+id),old=>old?.ans||['correct','wrong'].includes(old?.state)||state==='read'&&old?old:{state,timestamp:Date.now()});
+            }).catch(()=>{delete window.MPP_studyStates[id];});
+        }
+        const nativeCard=window.renderDeckCard;
+        if(typeof nativeCard==='function')window.renderDeckCard=function(){
+            clearTimeout(studyTimer);const result=nativeCard.apply(this,arguments);
+            const st=getPageDeckState(),q=st.activeDeckQuestions?.[st.deckIndex];
+            if(q&&st.isDeckMode)studyTimer=setTimeout(()=>{const now=getPageDeckState();if(!document.hidden&&now.isDeckMode&&now.activeDeckQuestions?.[now.deckIndex]?.q===q.q)markNativeStudy(q,'read');},2000);
+            return result;
+        };
+        const nativeDrawer=window.toggleDeckDrawer;
+        if(typeof nativeDrawer==='function')window.toggleDeckDrawer=function(type){
+            const result=nativeDrawer.apply(this,arguments);
+            if(type==='nav'){
+                const st=getPageDeckState(),buttons=document.querySelectorAll('#deck-nav-grid .deck-nav-btn');
+                buttons.forEach((button,i)=>{const q=st.activeDeckQuestions?.[i],state=window.MPP_studyStates[q?.q];if(state&&!window.MPP_userSolved[q?.q]){if(state==='read'||state==='left'){button.style.background=state==='read'?'#fde68a':'#fed7aa';button.style.color='#92400e';}else if(state==='correct'||state==='wrong')button.classList.add(state);}});
+            }return result;
+        };
 
        // A. Hook deck navigation + deck openers to save index reliably
         ['deckNext', 'deckPrev', 'jumpToDeckQuestion', 'openDeckAt', 'openDeckMode'].forEach(fnName => {
@@ -7676,6 +7704,7 @@ STRICT OUTPUT FORMAT RULES:
             if (typeof origFn === 'function') {
                 window[fnName] = function() {
                     window.MPP_hasUserNavigated = true;
+                    if(fnName==='deckNext'){clearTimeout(studyTimer);const st=getPageDeckState();markNativeStudy(st.activeDeckQuestions?.[st.deckIndex],'left');}
                     const res = origFn.apply(this, arguments);
                     window.saveCurrentIndex();
                     return res;
@@ -7701,7 +7730,7 @@ STRICT OUTPUT FORMAT RULES:
                 const c = String(correct).trim().toUpperCase();
 
                 if (qid) {
-                    window.MPP_userSolved[qid] = p;
+                    window.MPP_userSolved[qid] = p; delete window.MPP_studyStates[qid];
                     const { uid, cacheKey, fbSolvedPath } = window.MPP_getSolvedKeys();
                     localStorage.setItem(cacheKey, JSON.stringify(window.MPP_userSolved));
 

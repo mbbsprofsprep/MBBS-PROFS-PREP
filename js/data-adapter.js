@@ -468,7 +468,7 @@ export function subscribeSubjectSettings(callback) {
 }
 
 // Cross-Links (Teen Patti) Version-Gated Loader (Skips heavy `shared_q_cache` & admin `history` for students)
-export function subscribeCrossLinks(bridgeSlug, callback) {
+function subscribeManualCrossLinks(bridgeSlug, callback) {
     if (isUserAdmin()) {
         let base = {}, hist = [];
         const emit = () => callback({ ...base, history: hist });
@@ -525,6 +525,12 @@ export function subscribeCrossLinks(bridgeSlug, callback) {
 export async function getSharedPGQuestion(bridgeSlug, qid) {
     if (!bridgeSlug || !qid) return null;
     const up = String(qid).trim().toUpperCase();
+    const generated=up.match(/^TP_AUTO_(PG|PROF)_((?:PG|PROF)_[0-9A-F]{24})$/);
+    if(generated){
+        const path=generated[1]==="PG"?"cards_pg":"cards_prof";
+        const snap=await get(ref(db,"teen_patti_auto/"+path+"/"+generated[2].toLowerCase())).catch(()=>null);
+        return snap?.val()||null;
+    }
     const cacheKey = `pgq_${bridgeSlug}_${up}`;
     const cached = await idbGet(cacheKey);
     if (cached) return cached;
@@ -1166,4 +1172,34 @@ export async function flattenOverridesIntoMainBank(currentQna = [], currentCurri
         updatedBanks,
         remainingOverrides: ovKeys.length - appliedOverrideKeys.size
     };
+}
+
+/** Generated groups are transient, never written into the editable manual clusters. */
+export function subscribeCrossLinks(bridgeSlug, callback) {
+    let manual={}, generated={}, stopped=false;
+    const {college,candidateKeys}=getVaultKeys();
+    const allowedBanks=new Set(candidateKeys.map(x=>String(x).toLowerCase()));
+    const emit=()=>{
+        if(stopped)return;
+        const clusters={...(manual.clusters||{})}, node_topics={...(manual.node_topics||{})};
+        for(const [slug,c] of Object.entries(generated)){
+            if(!slug.startsWith("auto_")||clusters[slug])continue;
+            const members=Array.isArray(c?.members)?c.members:Object.values(c?.members||{});
+            const locals=members.filter(m=>m.kind==="prof"&&m.college===college&&allowedBanks.has(String(m.bank).toLowerCase()));
+            const localIds=[...new Set(locals.map(m=>String(m.id).toUpperCase()))];
+            if(!localIds.length)continue;
+            const remoteProfs=members.filter(m=>m.kind==="prof"&&!locals.includes(m)).map(m=>"TP_AUTO_PROF_"+m.key.toUpperCase());
+            const medpyq=members.filter(m=>m.kind==="pg").map(m=>"TP_AUTO_PG_"+m.key.toUpperCase());
+            if(localIds.length+remoteProfs.length+medpyq.length<2)continue;
+            clusters[slug]={title:c.title,profs:localIds,medpyq,remoteProfs,generated:true};
+            for(const id of localIds){
+                const old=node_topics[id];const prior=Array.isArray(old)?old:Object.keys(old||{});
+                node_topics[id]=[...new Set([...prior,slug])];
+            }
+        }
+        callback({...manual,clusters,node_topics});
+    };
+    const offManual=subscribeManualCrossLinks(bridgeSlug,d=>{manual=d||{};emit();});
+    const offAuto=onValue(ref(db,"teen_patti_auto/subjects/"+bridgeSlug+"/clusters"),s=>{generated=s.val()||{};emit();},()=>{generated={};emit();});
+    return ()=>{stopped=true;offManual();offAuto();};
 }

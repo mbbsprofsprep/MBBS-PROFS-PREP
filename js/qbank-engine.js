@@ -308,7 +308,7 @@ function recomputeRepeatCounts() {
         if (!cl) return;
         const profIds = Array.isArray(cl.profs) ? cl.profs : Object.values(cl.profs || {});
         const pgIds = Array.isArray(cl.medpyq) ? cl.medpyq : Object.values(cl.medpyq || {});
-        const total = profIds.length + (canShowCrossExamPG() ? pgIds.length : 0);
+        const total = profIds.length + (cl.remoteProfs||[]).length + (canShowCrossExamPG() ? pgIds.length : 0);
         profIds.forEach(id => {
             const up = String(id).trim().toUpperCase();
             counts[up] = Math.max(counts[up] || 0, total);
@@ -1338,17 +1338,19 @@ async function hydrateExternalPGCard(cardEl, pgQid) {
     const bodyEl = cardEl.querySelector(".tp-pg-body");
     if (!bodyEl) return;
 
-    let pg = QB.pgCardCache[pgQid];
+    const generated=pgQid.startsWith("TP_AUTO_");
+    let pg = generated?null:QB.pgCardCache[pgQid];
     if (!pg) {
         pg = await getSharedPGQuestion(QB.bridgeSlug, pgQid);
-        if (pg) QB.pgCardCache[pgQid] = pg;
+        if (pg && !generated) QB.pgCardCache[pgQid] = pg;
     }
 
     if (!pg) {
-        bodyEl.innerHTML = `<div class="text-xs text-slate-400 italic">PG card ${escapeHtml(pgQid)} not synced to shared cache yet.</div>`;
+        bodyEl.innerHTML = `<div class="text-xs text-slate-400 italic">Related question is unavailable.</div>`;
         return;
     }
 
+    if(pg.label){const label=cardEl.querySelector(".tp-source-label");if(label)label.textContent=pg.label;}
     const opts = Array.isArray(pg.options) ? pg.options : [];
     const correctKey = String(pg.ans_key || pg.answer || "").trim().toUpperCase();
     bodyEl.innerHTML = `
@@ -1405,6 +1407,7 @@ function buildTeenPattiSectionHTML(currentQ) {
         const found = QB.qnaData.find(x => String(x.q).trim().toUpperCase() === id);
         if (found) cardsData.push({ kind: "profs", id, q: getDisplayedQuestion(found) });
     });
+    (cl.remoteProfs||[]).forEach(id=>cardsData.push({kind:"pg",id}));
     pgIds.forEach(id => {
         cardsData.push({ kind: "pg", id });
     });
@@ -1447,14 +1450,14 @@ function buildTeenPattiSectionHTML(currentQ) {
                                 <div class="tp-patti ${posCls} bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/50 dark:to-dark-900 border border-indigo-200 dark:border-indigo-800 shadow-md p-4"
                                      data-tp-idx="${idx}" data-pg-qid="${escapeHtml(card.id)}">
                                     <!-- Peeking Left/Right Wing Strips -->
-                                    <div class="tp-wing-strip wing-left"><span class="text-[10px] font-black text-indigo-600">#${idx + 1}</span><span class="text-[9px] font-extrabold writing-vertical text-indigo-500">${escapeHtml(card.id)}</span></div>
-                                    <div class="tp-wing-strip wing-right"><span class="text-[10px] font-black text-indigo-600">#${idx + 1}</span><span class="text-[9px] font-extrabold text-indigo-500">${escapeHtml(card.id)}</span></div>
+                                    <div class="tp-wing-strip wing-left"><span class="text-[10px] font-black text-indigo-600">#${idx + 1}</span><span class="text-[9px] font-extrabold writing-vertical text-indigo-500">${escapeHtml(card.id.startsWith("TP_AUTO_")?"PYQ":card.id)}</span></div>
+                                    <div class="tp-wing-strip wing-right"><span class="text-[10px] font-black text-indigo-600">#${idx + 1}</span><span class="text-[9px] font-extrabold text-indigo-500">${escapeHtml(card.id.startsWith("TP_AUTO_")?"PYQ":card.id)}</span></div>
 
                                     <div class="flex items-center justify-between gap-2 mb-2">
-                                        <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold">NEET-PG / INI-CET • ${escapeHtml(card.id)}</span>
+                                        <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold tp-source-label">${card.id.startsWith("TP_AUTO_PROF_")?"Professional exam":card.id.startsWith("TP_AUTO_PG_")?"Entrance exam":`NEET-PG / INI-CET • ${escapeHtml(card.id)}`}</span>
                                         <span class="text-[10px] font-bold text-slate-400">Card ${idx + 1}</span>
                                     </div>
-                                    <div class="tp-pg-body text-xs text-slate-400">Tap or swipe to load PG question...</div>
+                                    <div class="tp-pg-body text-xs text-slate-400">Tap or swipe to load related question...</div>
                                 </div>
                             `;
                         }

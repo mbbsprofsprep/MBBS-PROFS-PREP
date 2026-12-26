@@ -59,3 +59,22 @@ test('shared MedPYQ payment runtime is scoped to individual users and payment re
   await assertFails(set(ref(impostor,'users/native/subscription/status'),'active'));
  }
 });
+
+test('study service is scoped and bridge can only read overrides',async()=>{
+ const svc=db('medpyq_bridge_study_service',{profsStudyService:true});
+ const bridge=db(uid,{medpyqBridge:true,bridgeUntil:future});
+ const p='users/native/solved/deoghar/ANATOMY/A1';
+ const edit='question_edits/deoghar/ANATOMY/overrides/A1';
+ await assertSucceeds(set(ref(svc,p),{ans:'B',correct:true,timestamp:future}));
+ await assertSucceeds(get(ref(svc,p)));
+ await assertSucceeds(get(ref(db('native'),p)));
+ await assertSucceeds(set(ref(svc,edit),{ans_key:'B',explanation:'Corrected'}));
+ await assertSucceeds(set(ref(svc,'answers/deoghar/ANATOMY/A1'),{text:'Corrected'}));
+ await assertSucceeds(get(ref(bridge,'question_edits/deoghar/ANATOMY/overrides')));
+ await assertSucceeds(get(ref(svc,'question_banks/deoghar/anatomy')));
+ await assertFails(set(ref(bridge,edit),{ans_key:'C'}));
+ await assertFails(set(ref(bridge,p),{ans:'C'}));
+ for(const path of ['users/native','users/native/profile','users/native/subscription','users/native/profs_verified_payments','admin_private','profs_payment_orders','question_edits/deoghar/ANATOMY/undoStack'])await assertFails(get(ref(svc,path)));
+ for(const path of ['users/native/subscription/status','users/native/profile/name','users/native/profs_verified_payments/order_fake','users/'+uid+'/solved/deoghar/ANATOMY/A1','question_banks/deoghar/anatomy/qnaData/A1/q','profs_payment_orders/order_fake','question_edits/deoghar/ANATOMY/undoStack'])await assertFails(set(ref(svc,path),'blocked'));
+ for(const client of [db('medpyq_bridge_study_service'),db('ordinary',{profsStudyService:true}),bridge])await assertFails(set(ref(client,p),{ans:'C'}));
+});

@@ -480,3 +480,14 @@ export async function updateBookmarkSRS(key, step, nextReviewDate) {
 }
 
 export { ref, get, set, update, remove, onValue };
+
+// Restore current native bookmarks after a linked study session or another device.
+// No cross-platform call or entitlement disclosure is made for ordinary users.
+let lastNativeBookmarkRefresh=0;
+async function refreshNativeBookmarks(){
+ const user=MPPStore.user;if(document.hidden||!user||Date.now()-lastNativeBookmarkRefresh<5000)return;
+ lastNativeBookmarkRefresh=Date.now();
+ try{const snapshot=await get(ref(db,`users/${user.uid}/bookmarks`));if(MPPStore.user?.uid!==user.uid)return;MPPStore.bookmarks=snapshot.val()||{};writeSessionCache(`bmk_${user.uid}`,MPPStore.bookmarks);invalidateSessionCache(`notes_${user.uid}`);emit("bookmarks",MPPStore.bookmarks);emit("nativeStudyRefresh",user.uid);}catch{}
+}
+document.addEventListener("visibilitychange",refreshNativeBookmarks);
+window.addEventListener("pageshow",event=>{if(event.persisted)refreshNativeBookmarks();});

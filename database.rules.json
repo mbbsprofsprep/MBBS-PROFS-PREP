@@ -75,7 +75,8 @@
     },
     "cross_links": {
       ".read": "auth != null && !auth.uid.matches(/^medpyq_bridge_/) && auth.token.medpyqBridge != true",
-      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'pankajmahto109@gmail.com' || auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com') && !auth.uid.matches(/^medpyq_bridge_/)"
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'pankajmahto109@gmail.com' || auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com') && !auth.uid.matches(/^medpyq_bridge_/)" ,
+      "$subject": {"global_tags": {"approved": {".read": "auth != null && auth.uid.matches(/^medpyq_bridge_/) && auth.token.medpyqBridge == true && auth.token.bridgeUntil > now"}}}
     },
     "reports": {
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'pankajmahto109@gmail.com' || auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com') && !auth.uid.matches(/^medpyq_bridge_/)",

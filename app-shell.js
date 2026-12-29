@@ -3585,9 +3585,28 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             }
         }
 
+        let approvedGlobal={};
         onValue(ref(profsDb, `cross_links/${activeSubjectSlug}`), (snap) => {
+            approvedGlobal=snap.val()?.global_tags?.approved||{};
             if (snap.exists()) ingestCrossLinksData(snap.val());
         });
+        function approvedClusters(){
+            const bank=window.MPP_approvedBankKey;if(!bank)return [];
+            const available=new Set((window.qnaData||[]).map(q=>String(q.q)));
+            return Object.entries(approvedGlobal).filter(([id,t])=>/^[A-Za-z0-9_-]+$/.test(id)&&typeof t?.title==='string').map(([id,t])=>({slug:'global_'+id,title:t.title,qids:[...new Set(Object.values(t.members||{}).filter(m=>m?.source===collegeCode&&m.bank===bank&&available.has(m.id)).map(m=>m.id))]})).filter(c=>c.qids.length);
+        }
+        window.MPP_approvedTagDecks=approvedClusters;
+        window.MPP_openApprovedTags=function(){
+          const clusters=approvedClusters();const old=document.getElementById('mpp-approved-tags-dialog');old?.remove();
+          const dialog=document.createElement('dialog');dialog.id='mpp-approved-tags-dialog';dialog.style.cssText='width:min(90vw,420px);max-height:75vh;border:1px solid #ccd5e0;border-radius:16px;padding:16px;color:#102b4d';
+          const title=document.createElement('h3');title.textContent='Approved topic decks';dialog.append(title);
+          const close=document.createElement('button');close.textContent='Close';close.onclick=()=>dialog.close();dialog.append(close);
+          if(!clusters.length){const p=document.createElement('p');p.textContent='No approved tags match this loaded bank.';dialog.append(p);}
+          for(const c of clusters.sort((a,b)=>a.title.localeCompare(b.title))){
+            const button=document.createElement('button');button.textContent=c.title+' ('+c.qids.length+')';button.style.cssText='display:block;width:100%;text-align:left;padding:12px;margin:6px 0;background:#f1f5f9;border:0;border-radius:8px';
+            button.onclick=()=>{const questions=(window.qnaData||[]).filter(q=>c.qids.includes(String(q.q)));if(!questions.length)return;dialog.close();window.MPP_startApprovedDeck?.(questions);};dialog.append(button);
+          }document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();
+        };
 
         window.MPP_applyOverrideToMemory = function(qid, ov) {
             if (!qid) return;
@@ -3684,6 +3703,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             };
             collect(displayedQid);
             collect(anchorQid);
+            for(const c of approvedClusters())if(c.qids.some(id=>[anchorQid,displayedQid].includes(id))&&!seenSlugs.has(c.slug))topics.push(c);
             return topics;
         };
 
@@ -3705,7 +3725,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                 window.MPP_state.activeTopicSlug = activeTopic.slug;
             }
 
-            const seq = window.MPP_filterSequenceByRole(activeTopic.qids, fallbackQid, examFilterOverride);
+            const seq = activeTopic.slug.startsWith('global_')?activeTopic.qids:window.MPP_filterSequenceByRole(activeTopic.qids, fallbackQid, examFilterOverride);
             return { topics, activeTopic, sequence: seq };
         };
 
@@ -3750,10 +3770,10 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
         window.MPP_switchTopicDimension = function(slug, event) {
             if (event) { event.stopPropagation(); event.preventDefault(); }
             window.MPP_state.activeTopicSlug = slug;
-            const cluster = window.MPP_crossClustersMap[slug];
+            const cluster = window.MPP_crossClustersMap[slug]||approvedClusters().find(c=>c.slug===slug);
             if (cluster && Array.isArray(cluster.qids) && cluster.qids.length > 0) {
                 const { anchorQ, displayedQ } = window.MPP_getAnchorAndDisplayedQ();
-                const filteredSeq = window.MPP_filterSequenceByRole(cluster.qids, anchorQ ? anchorQ.q : null);
+                const filteredSeq = slug.startsWith('global_')?cluster.qids:window.MPP_filterSequenceByRole(cluster.qids, anchorQ ? anchorQ.q : null);
                 const curUpper = String((displayedQ || anchorQ || {}).q || '').trim().toUpperCase();
                 if (!filteredSeq.some(id => String(id).trim().toUpperCase() === curUpper) && filteredSeq.length > 0) {
                     window.MPP_state.overrideQid = filteredSeq[0];
@@ -5799,6 +5819,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
 
                 let loadedPayload = null;
                 let loadedSource = '';
+                window.MPP_approvedBankKey=null;
 
                 // 1. Check Firebase Cloud Vault (IndexedDB Cache -> All Candidate Keys in question_banks / question_previews)
                 try {
@@ -5820,6 +5841,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                             if (cached && cached.version === remoteVersion && Array.isArray(cached.qnaData) && cached.qnaData.length > 0) {
                                 loadedPayload = cached;
                                 loadedSource = 'firebase-cache';
+                                window.MPP_approvedBankKey=cached.approvedBankKey||null;
                             }
                         }
 
@@ -5831,10 +5853,11 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                                     if (sanitized && sanitized.qnaData.length > 0) {
                                         await window.MPP_idbSet(idbKey, {
                                             version: remoteVersion || Date.now(),
-                                            ...sanitized
+                                            ...sanitized,approvedBankKey:k
                                         });
                                         loadedPayload = sanitized;
                                         loadedSource = 'firebase-pro';
+                                        window.MPP_approvedBankKey=k;
                                         break;
                                     }
                                 }
@@ -5848,6 +5871,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                                 if (sanitized && sanitized.qnaData.length > 0) {
                                     loadedPayload = sanitized;
                                     loadedSource = 'firebase-preview';
+                                    window.MPP_approvedBankKey=k;
                                     break;
                                 }
                             }
@@ -7663,7 +7687,15 @@ STRICT OUTPUT FORMAT RULES:
         if (!document.getElementById('qnaTable')) return;
         installLexicalBridgeScript();
         injectMedPYQControls();
-
+        window.MPP_startApprovedDeck=function(questions){
+          ensureDeckModeOpen();const st=getPageDeckState();if(!st.isDeckMode)return;
+          if(typeof window.MPP_writeLexicalState==='function')window.MPP_writeLexicalState({activeDeckQuestions:questions,deckIndex:0});else{window.activeDeckQuestions=questions;window.deckIndex=0;}
+          window.MPP_state&&(window.MPP_state.overrideQid=null);window.renderDeckCard?.();
+        };
+        if(!document.getElementById('mpp-approved-tags-button')){
+          const host=document.getElementById('filter-attempt-status')?.parentElement;
+          if(host){const b=document.createElement('button');b.id='mpp-approved-tags-button';b.textContent='Topic decks';b.type='button';b.style.cssText='padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#102b4d';b.onclick=()=>window.MPP_openApprovedTags?.();host.append(b);}
+        }
         // Wait until Section 15 has finished hooking renderDeckCard/checkDeckAnswer
         if (!window.MPP_deckHooked && typeof window.renderDeckCard === 'function') {
             setTimeout(installMedPYQDeckHooks, 250);

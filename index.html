@@ -289,6 +289,7 @@
                             // This dynamically changes 'anatomy-review.html' to 'anatomy-clinical.html' for the URL
                             const clinicalUrl = routeMap[sub.id].replace('-review.html', '-clinical.html');
                             links.push({ label: 'Clinical', url: `${clinicalUrl}?college=${this.state.inst.id}` });
+                            links.push({label:'Global Tag Manager',url:'admin-tags.html?subject='+encodeURIComponent(sub.id)});
                         }
                     } else {
                         // Fallback for subjects without a defined route

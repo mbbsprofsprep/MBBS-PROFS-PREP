@@ -1,3 +1,21 @@
+// Canonical chapter projection; intentionally never writes to Firebase.
+const mppCurriculumReady=Promise.all([import('./curriculum-core.mjs'),import('./curriculum-ui.mjs'),import('./global-tag-core.mjs'),fetch('profs-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([core,ui,tags,catalog])=>{window.MPP_curriculumTools={...core,...ui,canonicalSubject:tags.canonicalSubject,catalog};return window.MPP_curriculumTools;}).catch(e=>{console.warn('Curriculum controls unavailable',e);return null;});
+function mppProjectCurriculum(bank){const t=window.MPP_curriculumTools;if(!t)return bank;const sub=t.canonicalSubject(window.SUBJECT_CODE||window.location.pathname.split('/').pop()?.replace(/-review\.html$/,''));return t.projectProfBank(bank,t.catalog[sub]||[]);}
+function mppInstallCurriculumPickers(){
+ if(window.MPP_curriculumPickersInstalled)return;const t=window.MPP_curriculumTools;if(!t||!document.getElementById('qnaTable'))return;
+ window.MPP_curriculumPickersInstalled=true;
+ const groups=()=>t.createCurriculum(window.curriculumData||[]).catalog((window.qnaData||[]).flatMap(q=>q.chapterGroups||[]));
+ const accessible=()=>window.accessLevel==='premium'?(window.qnaData||[]):(window.displayData||[]);
+ const table=window.populateFilters;if(typeof table==='function')window.populateFilters=function(){const result=table.apply(this,arguments),menu=document.getElementById('chapterSelectMenu');if(!menu||!(window.filterState?.chapters instanceof Set))return result;
+   const batch=(ids,checked)=>{for(const id of ids)checked?window.filterState.chapters.add(id):window.filterState.chapters.delete(id);window.updateButtonText?.('chapterSelect',window.filterState.chapters,'Chapter');window.filterTable?.();};
+   t.renderChapterPicker(menu,groups(),{questions:accessible(),selected:[...window.filterState.chapters],onChange:(id,on)=>batch([id],on),onBatch:batch});return result;};
+ const deck=window.populateDeckFilters;if(typeof deck==='function')window.populateDeckFilters=function(){const old=[...document.querySelectorAll('.deck-filter-checkbox[data-category="chapter"]:checked')].map(b=>b.value),result=deck.apply(this,arguments),host=document.getElementById('deck-filter-content');if(!host)return result;
+   const group=host.querySelector('.deck-filter-checkbox[data-category="chapter"]')?.closest('details,.filter-group');if(!group)return result;let target=document.createElement('div');group.replaceChildren();const title=document.createElement('summary');title.textContent='Chapters';if(group.tagName==='DETAILS')group.append(title);else{const label=document.createElement('strong');label.textContent='Chapters';group.append(label);}group.append(target);if(group.tagName==='DETAILS')group.open=true;
+   const update=()=>{window.syncDeckWithFilters?.();};t.renderChapterPicker(target,groups(),{questions:accessible(),selected:old,configure:b=>{b.className='deck-filter-checkbox';b.dataset.category='chapter';},onChange:update,onBatch:update});return result;};
+ const refresh=()=>{t.syncParents();const count=(window.activeDeckQuestions||[]).length,btn=document.querySelector('#deck-filter-drawer button[onclick*="syncDeckWithFilters"]');if(btn)btn.textContent='Show '+count+' Questions';const root=document.getElementById('deck-filter-content');if(root){const types=[...root.querySelectorAll('[data-category=type]:checked')].map(b=>b.value),batches=[...root.querySelectorAll('[data-category=batch]:checked')].map(b=>b.value);t.refreshCounts(root,accessible().filter(q=>(!types.length||types.includes(q.type))&&(!batches.length||[q.examBatch].flat().some(b=>batches.includes(b)))));}};
+ const sync=window.syncDeckWithFilters;if(typeof sync==='function')window.syncDeckWithFilters=function(){const result=sync.apply(this,arguments);refresh();return result;};
+ const reset=window.resetDeckFilters;if(typeof reset==='function')window.resetDeckFilters=function(){const result=reset.apply(this,arguments);refresh();return result;};
+}
 // ==========================================
 // app-shell.js - Centralized UI, Auth, Security, Math/Flowchart Renderer,
 // Neuro-Recall Engine & Cross-Firebase Teen Patti Deck (MBBS Profs Prep <-> MedPYQ)
@@ -5670,14 +5688,16 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
             if (typeof origProcessData === 'function') {
                 window.processDataForAccess = function() {
                     if (Array.isArray(window.qnaData) && window.qnaData.length > 0) {
-                        const sanitized = window.MPP_sanitizeBankData({
+                        let sanitized = window.MPP_sanitizeBankData({
                             collegeName: window.COLLEGE_NAME,
                             curriculumData: window.curriculumData,
                             qnaData: window.qnaData
                         }, window.COLLEGE_CODE);
                         if (sanitized) {
+                            sanitized=mppProjectCurriculum(sanitized);mppInstallCurriculumPickers();
                             window.curriculumData = sanitized.curriculumData;
                             window.qnaData = sanitized.qnaData;
+                            window.MPP_syncLexicalGlobals?.(sanitized);
                         }
                     }
                     Object.keys(window.MPP_questionEditsMap || {}).forEach(upKey => {
@@ -5759,6 +5779,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             };
 
             window.fetchQuestions = async function() {
+                await mppCurriculumReady;
                 const tableBody = document.getElementById('tableBody');
                 if (tableBody && (!window.qnaData || window.qnaData.length === 0)) {
                     tableBody.innerHTML = `<tr><td colspan="6" class="p-12 text-center text-slate-500 dark:text-slate-400"><div class="w-8 h-8 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin mx-auto mb-3"></div><p class="font-bold">Loading ${window.COLLEGE_NAME || 'AIIMS'} Question Bank...</p></td></tr>`;
@@ -5920,7 +5941,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             };
 
             if (Array.isArray(window.qnaData) && window.qnaData.length > 0) {
-                window.processDataForAccess();
+                mppCurriculumReady.then(()=>window.processDataForAccess());
             } else {
                 window.fetchQuestions();
             }
@@ -6008,7 +6029,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             qObj.examBatch = item.examBatch || "Prof Exam";
 
             // Auto-split "Chapter A / Chapter B" into ["Chapter A", "Chapter B"] for multi-chapter filtering
-            if (splitSlashChapters && typeof item.chapter === 'string' && item.chapter.includes(' / ')) {
+            if (typeof item.chapter === 'string' && item.chapter.includes(' / ') && (splitSlashChapters || item.chapter.split(' / ').every(c=>/^\d+[a-z]?\.\s/i.test(c.trim())))) {
                 qObj.chapter = item.chapter.split(' / ').map(c => c.trim()).filter(Boolean);
             } else {
                 qObj.chapter = item.chapter || "General";
@@ -6222,6 +6243,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                     extraUnit.chapters.sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
                 }
             }
+            if(window.MPP_curriculumTools){const t=window.MPP_curriculumTools,ref=t.catalog[t.canonicalSubject(subjectKey)]||[],c=t.createCurriculum(ref,updatedCurriculum);updatedCurriculum=c.catalog(finalQna.flatMap(q=>c.classify(q.chapter||'General')));}
             // Also sync any embedded explanation/answer fields directly to answers/${college}/${subjectKey}
             const answerUpdates = {};
             let syncedAnswers = 0;

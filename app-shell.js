@@ -3860,13 +3860,13 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             const leftCount = safeActivePos;
             const rightCount = total - 1 - safeActivePos;
 
-            const leftMaxAngle = Math.min(48, leftCount * 10);
+            const leftMaxAngle = Math.min(15, leftCount * 5);
             const leftAngleStep = leftCount > 0 ? leftMaxAngle / leftCount : 0;
-            const leftShiftStep = leftCount > 0 ? Math.min(22, 110 / leftCount) : 0;
+            const leftShiftStep = leftCount > 0 ? Math.min(12, 36 / leftCount) : 0;
 
-            const rightMaxAngle = Math.min(48, rightCount * 10);
+            const rightMaxAngle = Math.min(15, rightCount * 5);
             const rightAngleStep = rightCount > 0 ? rightMaxAngle / rightCount : 0;
-            const rightShiftStep = rightCount > 0 ? Math.min(22, 110 / rightCount) : 0;
+            const rightShiftStep = rightCount > 0 ? Math.min(12, 36 / rightCount) : 0;
 
             const cleanTopicBadge = (topicTitle && topicTitle !== 'Linked Concept')
                 ? `<div style="font-size:9.5px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:2px 7px; border-radius:4px; margin-bottom:4px; display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🏷️ ${topicTitle}</div>`
@@ -4019,13 +4019,13 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             const leftCount = safePos;
             const rightCount = total - 1 - safePos;
 
-            const leftMaxAngle = Math.min(48, leftCount * 10);
+            const leftMaxAngle = Math.min(15, leftCount * 5);
             const leftAngleStep = leftCount > 0 ? leftMaxAngle / leftCount : 0;
-            const leftShiftStep = leftCount > 0 ? Math.min(22, 110 / leftCount) : 0;
+            const leftShiftStep = leftCount > 0 ? Math.min(12, 36 / leftCount) : 0;
 
-            const rightMaxAngle = Math.min(48, rightCount * 10);
+            const rightMaxAngle = Math.min(15, rightCount * 5);
             const rightAngleStep = rightCount > 0 ? rightMaxAngle / rightCount : 0;
-            const rightShiftStep = rightCount > 0 ? Math.min(22, 110 / rightCount) : 0;
+            const rightShiftStep = rightCount > 0 ? Math.min(12, 36 / rightCount) : 0;
 
             pattis.forEach((cardEl, idx) => {
                 const offset = idx - safePos;
@@ -4099,44 +4099,141 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
         };
 
         window.MPP_attachFanInteractions = function() {
-            document.querySelectorAll('.tp-fan-stage').forEach(stageEl => {
-                const deckKey = stageEl.getAttribute('data-deck-key');
-                let startX = 0, startY = 0, deltaX = 0, deltaY = 0, isDragging = false;
-
-                const onStart = (cx, cy) => { startX = cx; startY = cy; deltaX = 0; deltaY = 0; isDragging = true; };
-                const onMove = (cx, cy) => { if (!isDragging) return; deltaX = cx - startX; deltaY = cy - startY; };
-                const onEnd = (targetEl) => {
-                    if (!isDragging) return;
-                    isDragging = false;
-                    const pattis = stageEl.querySelectorAll('.tp-patti');
-                    const total = pattis.length;
-                    if (total === 0) return;
-
-                    const curPos = window.MPP_state.fanPosMap[deckKey] || 0;
-                    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 35) {
-                        if (deltaX < -35 && curPos < total - 1) window.MPP_updateStageActiveCard(stageEl, curPos + 1);
-                        else if (deltaX > 35 && curPos > 0) window.MPP_updateStageActiveCard(stageEl, curPos - 1);
-                        return;
+            const panel = document.querySelector('.tp-study-panel');
+            if (!panel) return;
+            if (!document.getElementById('tp-study-panel-styles')) {
+                const style = document.createElement('style');
+                style.id = 'tp-study-panel-styles';
+                style.textContent = `
+.tp-parent-overlay.tp-study-panel {position:relative!important; margin:12px 0 0!important; width:100%; min-width:0; box-sizing:border-box; overflow:hidden!important; display:flex!important; gap:10px; z-index:1!important; animation:none!important;}
+.tp-study-panel .tp-fan-stage {width:100%; max-width:480px; height:auto!important; min-height:0; margin:18px auto 12px; padding:10px 0 18px; overflow:visible!important; touch-action:pan-y; box-sizing:border-box;}
+.tp-study-panel .tp-patti {box-sizing:border-box; width: min(76%, 320px); height:auto; min-height:0; padding:14px; transform-origin:50% 95%; overflow:hidden; position:absolute; top:10px; bottom:18px; left:max(12%,calc(50% - 160px)); transition:transform .32s cubic-bezier(.2,.8,.2,1),translate .28s cubic-bezier(.2,.8,.2,1),rotate .28s cubic-bezier(.2,.8,.2,1),opacity .2s; }
+.tp-study-panel .tp-patti.tp-active {position:relative; top:auto; bottom:auto; left:auto; min-height:0; }
+.tp-study-panel .tp-patti[data-tp-far="true"] {visibility:hidden; pointer-events:none;}
+.tp-study-panel .tp-patti.tp-dragging {transition:none!important; cursor:grabbing;}
+.tp-study-panel .tp-patti > div:last-child {height:auto!important; min-width:0; gap:8px;}
+.tp-study-panel .tp-center-opts {flex:0 0 auto; justify-content:flex-start; gap:5px;}
+.tp-study-panel .tp-center-opts:empty {display:none;}
+.tp-study-panel .tp-center-stem {font-size:14px; line-height:1.4; overflow-wrap:anywhere; -webkit-line-clamp:8!important; }
+.tp-study-panel .tp-mini-opt {white-space:normal; align-items:flex-start; overflow-wrap:anywhere;}
+.tp-study-panel .tp-exam-pill {white-space:normal; text-align:center; overflow-wrap:anywhere; line-height:1.35;}
+.tp-study-panel .tp-center-bottom {margin-top:3px;}
+.tp-study-panel .tp-empty-fan-box {min-height:0; padding:12px; height:auto;}
+.tp-study-panel .tp-admin-extended-section {box-sizing:border-box; min-width:0; overflow:hidden!important;}
+.tp-study-panel .tp-fan-controls,.tp-study-panel .tp-panel-head {display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:480px; margin:auto; box-sizing:border-box; }
+.tp-study-panel .tp-fan-controls {padding:0 12px 10px; font-size:12px; font-weight:700;}
+.tp-study-panel .tp-panel-head {padding:0 8px; font-size:13px; font-weight:800;}
+.tp-study-panel .tp-fan-controls button,.tp-study-panel .tp-panel-head button {border:1px solid #a9b9cd; border-radius:9px; background:#fff; color:#0f2b52; font:inherit; padding:8px 12px; min-height:40px; cursor:pointer;}
+.tp-study-panel .tp-fan-controls button:disabled {opacity:.35; cursor:default;}
+.tp-study-panel .tp-patti:focus-visible {outline:3px solid #0ea5e9; outline-offset:3px;}
+.tp-exclusive > :not(.tp-study-panel):not(.ud-card-top):not(.ud-topic-dims-bar):not(.mpp-topic-dims-bar) {display:none!important;}
+@media(max-width:360px){.tp-study-panel .tp-patti{width:80%;left:10%;padding:10px}.tp-study-panel .tp-patti.tp-active{left:auto}}
+@media(prefers-reduced-motion:reduce){.tp-study-panel .tp-patti{transition:none!important}}
+`;
+                document.head.append(style);
+            }
+            const close = () => { window.MPP_state.fanViewOpen = false; window.renderDeckCard(); };
+            const head = document.createElement('div');
+            head.className = 'tp-panel-head';
+            head.innerHTML = '<span>Related questions</span><button type="button">Close ×</button>';
+            head.lastElementChild.addEventListener('click', close);
+            panel.prepend(head);
+            panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+            panel.querySelectorAll('.tp-fan-stage').forEach(stage => {
+                const cards = Array.from(stage.querySelectorAll('.tp-patti'));
+                if (!cards.length) {
+                    if (stage.dataset.deckKey !== 'main') {
+                        if(stage.nextElementSibling?.classList.contains('tp-exam-label-box')) stage.nextElementSibling.remove();
+                        stage.remove();
                     }
-                    if (Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
-                        const clickedCard = targetEl ? targetEl.closest('.tp-patti') : null;
-                        if (clickedCard) {
-                            const clickedQid = clickedCard.getAttribute('data-qid');
-                            if (clickedQid) {
-                                window.MPP_state.overrideQid = clickedQid;
-                                window.MPP_state.fanViewOpen = false;
-                                window.renderDeckCard();
-                            }
-                        }
-                    }
+                    return;
+                }
+                const key = stage.dataset.deckKey;
+                let pos = Math.min(cards.length - 1, Math.max(0, window.MPP_state.fanPosMap[key] || 0));
+                const controls = document.createElement('div');
+                controls.className = 'tp-fan-controls';
+                controls.innerHTML = '<button type="button" aria-label="Previous related question">‹</button><span aria-live="polite"></span><button type="button" aria-label="Next related question">›</button>';
+                stage.after(controls);
+                const [prev, count, next] = controls.children;
+                const sync = () => {
+                    cards.forEach((card,i) => {
+                        card.classList.toggle('tp-active', i === pos);
+                        card.dataset.tpFar = String(Math.abs(i-pos)>3);
+                        card.tabIndex = i === pos ? 0 : -1;
+                        card.setAttribute('role','button');
+                        card.setAttribute('aria-label','Open question '+card.dataset.qid);
+                        card.setAttribute('aria-hidden', String(i !== pos));
+                    });
+                    prev.disabled = pos === 0;
+                    next.disabled = pos === cards.length - 1;
+                    count.textContent = (pos+1)+' / '+cards.length;
                 };
-
-                stageEl.addEventListener('touchstart', e => { if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-                stageEl.addEventListener('touchmove', e => { if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-                stageEl.addEventListener('touchend', e => onEnd(e.target));
-                stageEl.addEventListener('mousedown', e => onStart(e.clientX, e.clientY));
-                stageEl.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
-                stageEl.addEventListener('mouseup', e => onEnd(e.target));
+                const move = n => {
+                    if (n < 0 || n >= cards.length || n === pos) return;
+                    pos = n; window.MPP_updateStageActiveCard(stage,pos); sync();
+                };
+                const open = card => {
+                    if (!card?.dataset.qid) return;
+                    window.MPP_state.overrideQid = card.dataset.qid;
+                    window.MPP_state.fanViewOpen = false;
+                    window.renderDeckCard();
+                };
+                prev.addEventListener('click',()=>move(pos-1));
+                next.addEventListener('click',()=>move(pos+1));
+                stage.addEventListener('keydown',e=>{
+                    if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+                        e.preventDefault(); move(pos+(e.key==='ArrowRight'?1:-1));cards[pos].focus();
+                    } else if(e.key==='Enter'||e.key===' '){e.preventDefault();open(cards[pos]);}
+                });
+                let drag=null;
+                let suppressUntil=0;
+                const reset = () => {
+                    if (!drag) return;
+                    const card=drag.card;
+                    card.classList.remove('tp-dragging');
+                    card.style.removeProperty('translate');
+                    card.style.removeProperty('rotate');
+                    drag=null;
+                };
+                stage.addEventListener('pointerdown',e=>{
+                    if(!e.isPrimary || e.button!==0 || !e.target.closest('.tp-patti'))return;
+                    drag={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),card:cards[pos],direction:null,dx:0};
+                });
+                stage.addEventListener('pointermove',e=>{
+                    if(!drag || e.pointerId!==drag.id)return;
+                    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+                    if(!drag.direction && Math.max(Math.abs(dx),Math.abs(dy))>8)
+                        drag.direction=Math.abs(dx)>Math.abs(dy)*1.2?'horizontal':'vertical';
+                    if(drag.direction!=='horizontal')return;
+                    if(!stage.hasPointerCapture(e.pointerId))stage.setPointerCapture(e.pointerId);
+                    drag.dx=dx;
+                    const boundary=(dx>0&&pos===0)||(dx<0&&pos===cards.length-1);
+                    const shift=Math.max(-160,Math.min(160,dx*(boundary?.22:.78)));
+                    drag.card.classList.add('tp-dragging');
+                    drag.card.style.translate=shift+'px 0px';
+                    drag.card.style.rotate=(shift/18)+'deg';
+                    if(e.cancelable)e.preventDefault();
+                });
+                stage.addEventListener('pointerup',e=>{
+                    if(!drag||e.pointerId!==drag.id)return;
+                    const {dx,direction,time}=drag;
+                    if(direction) suppressUntil=performance.now()+450;
+                    reset();
+                    if(direction==='horizontal'){
+                        const speed=Math.abs(dx)/Math.max(1,performance.now()-time);
+                        if(Math.abs(dx)>=Math.min(70,stage.clientWidth*.22)||(Math.abs(dx)>=28&&speed>.45))
+                            move(pos+(dx<0?1:-1));
+                    }
+                });
+                stage.addEventListener('pointercancel',()=>{suppressUntil=performance.now()+450;reset();});
+                stage.addEventListener('lostpointercapture',reset);
+                stage.addEventListener('pointerleave',()=>{if(drag&&!drag.direction)reset();});
+                stage.addEventListener('click',e=>{
+                    if(performance.now()<suppressUntil || window.MPP_longPressTriggered) { window.MPP_longPressTriggered=false; e.preventDefault();return; }
+                    const card=e.target.closest('.tp-patti');
+                    if(card)open(card);
+                });
+                sync();
             });
         };
 
@@ -4750,9 +4847,10 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
 
                 const scrollArea = deckCard.children[1];
                 if (!scrollArea) return;
+                scrollArea.classList.remove('tp-exclusive');
 
                 const showTopicBar = showTPForUser && (availableTopics.length > 1 || (availableTopics.length === 1 && availableTopics[0].title !== 'Linked Concept'));
-                if (showTopicBar) {
+                if (showTopicBar && window.MPP_state.fanViewOpen) {
                     const pillsHtml = availableTopics.map(tObj => {
                         const isAct = activeTopicObj && activeTopicObj.slug === tObj.slug;
                         const tSeq = window.MPP_filterSequenceByRole(tObj.qids, displayedQ.q);
@@ -4769,12 +4867,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                 }
 
                 if (showTPForUser && window.MPP_state.fanViewOpen) {
-                    const stemBlockIndex = showTopicBar ? 1 : 0;
-                    Array.from(scrollArea.children).forEach((child, idx) => {
-                        if (idx > stemBlockIndex) {
-                            child.classList.add('mpp-body-under-fan');
-                        }
-                    });
+                    scrollArea.classList.add('tp-exclusive');
 
                     const activeTopicTitle = activeTopicObj ? activeTopicObj.title : '';
                     const mainFanHtml = window.MPP_buildFanDeckHTML('main', clusterSeq, 'auto', clusterPos, activeTopicTitle);
@@ -4820,14 +4913,14 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                         </div>`;
                     }
 
-                    const overlapClass = displayedQ.type === 'MCQ' ? 'overlap-mcq' : '';
-                    scrollArea.insertAdjacentHTML('beforeend', `
-                        <div class="tp-parent-overlay ${overlapClass}" onclick="if(event.target === this){ window.MPP_state.fanViewOpen=false; window.renderDeckCard(); }">
+                                        scrollArea.insertAdjacentHTML('beforeend', `
+                        <div class="tp-parent-overlay tp-study-panel">
                             ${mainFanHtml}
                             ${adminExtendedHtml}
                         </div>
                     `);
                     window.MPP_attachFanInteractions();
+                    scrollArea.scrollTop = 0;
                 }
 
                 const isClinicalPage = Boolean(document.getElementById('uploadClinicalModal')) || window.location.pathname.includes('-clinical');

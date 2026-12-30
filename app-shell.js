@@ -5870,7 +5870,10 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
         const isClinicalPage = Boolean(document.getElementById('uploadClinicalModal')) || window.location.pathname.includes('-clinical');
         const isReviewPage = Boolean(document.getElementById('qnaTable')) && !isClinicalPage;
 
-        if (isReviewPage && !window.MPP_fetchHooked) {
+        if (isReviewPage && window.MPP_fetchHooked && window.MPP_cloudFetch && window.fetchQuestions !== window.MPP_cloudFetch) {
+            window.fetchQuestions = window.MPP_cloudFetch;
+        }
+        if (isReviewPage && !window.MPP_fetchHooked && typeof window.fetchQuestions === 'function' && typeof window.processDataForAccess === 'function') {
             window.MPP_fetchHooked = true;
 
             const origProcessData = window.processDataForAccess;
@@ -6009,6 +6012,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                     window.isDataLoaded = true;
                     window.MPP_loadedTier = 'guest';
                     if (typeof window.processDataForAccess === 'function') window.processDataForAccess();
+                    if (college === 'raebareli' && tableBody) tableBody.innerHTML = `<tr><td colspan="6" class="p-10 text-center"><p class="font-bold">Sign in to access the AIIMS Raebareli question bank.</p><button type="button" class="mt-4 px-5 py-2 bg-sky-600 text-white rounded-lg font-bold" onclick="window.userPanelApp.open(); window.toggleAuthMode?.('login')">Sign in</button></td></tr>`;
                     return;
                 }
 
@@ -6129,6 +6133,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                 }
             };
 
+            window.MPP_cloudFetch = window.fetchQuestions;
             if (Array.isArray(window.qnaData) && window.qnaData.length > 0) {
                 mppCurriculumReady.then(()=>window.processDataForAccess());
             } else {

@@ -4611,9 +4611,25 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
         };
 
         // 12. Real-Time Admin MCQ Option, Key & Explanation Editor
-        window.MPP_toggleInlineEditor = function() {
+        window.MPP_toggleInlineEditor = async function() {
             const box = document.getElementById('mpp-inline-rt-editor');
-            if (box) box.classList.toggle('hidden');
+            if(!box||!window.isUserAdmin())return;
+            box.classList.toggle('hidden');
+            if(box.classList.contains('hidden'))return;
+            const textarea=document.getElementById('mpp-edit-expl-input'),save=document.getElementById('btn-mpp-save-qe');
+            const q=window.MPP_getAnchorAndDisplayedQ().displayedQ;
+            if(!q||!textarea||textarea.answerStudio)return;
+            save.disabled=true;
+            try{
+                const {mountAnswerStudio}=await import('./admin-answer-studio.mjs');
+                const exam=window.MPP_inferExamFromQid(q.q);
+                const chapter=q.chapter||q.chapters||q.topic,topic=q.approvedTags?.[0]?.title||q.tag||'explanations';
+                const subject=activeSubjectSlug==='ophthalmology'?'OPHTHAL':activeSubjectSlug.toUpperCase();
+                const context=exam==='aiims-profs'?{platform:'prof',college:collegeCode,subject,matchedKey:subjectCodeUpper,id:q.q,chapter,topic}:{platform:'med',exam,subject:activeSubjectSlug,id:q.rawUid||q.legacy_qid||q.q,chapter,topic};
+                if(!textarea.isConnected||!window.isUserAdmin())return;
+                mountAnswerStudio({textarea,saveButton:save,context,token:()=>window.currentUserObj.getIdToken()});
+            }catch(e){if(textarea.isConnected)alert('Answer editor unavailable: '+e.message);}
+            finally{if(save.isConnected)save.disabled=false;}
         };
 
         window.MPP_selectEditKey = function(ltr) {
@@ -4638,6 +4654,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                 })
                 : null;
             const upKey = String(qObj.q).trim().toUpperCase();
+            if(document.getElementById('mpp-edit-expl-input')?.answerStudio?.prepare()===false)return;
             const newExpl = document.getElementById('mpp-edit-expl-input')?.value
                 ?? ((window.liveAnswers && window.liveAnswers[qObj.q] && window.liveAnswers[qObj.q].text) || window.MPP_medpyqExplanations[upKey] || '');
 
@@ -4653,6 +4670,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
 
             const examType = window.MPP_inferExamFromQid(qObj.q);
 
+            if(examType!=='aiims-profs'&&!window.MPP_state.medpyqConnected){if(btn){btn.disabled=false;btn.innerText='Save Live';}alert('MedPYQ connection required before saving this question.');return;}
             const actionRecord = {
                 id: 'QE_' + Date.now(),
                 qid: qObj.q,
@@ -4694,10 +4712,11 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                     });
                 } else if (window.MPP_state.medpyqConnected) {
                     await update(ref(medpyqDb, `question_edits/${activeSubjectSlug}`), {
-                        [`overrides/${upKey}`]: overridePayload
-                    }).catch(() => {});
+                        [`overrides/${upKey}`]: {...overridePayload,examKey:examType,optionText:newOptions?.[newAnsKey.charCodeAt(0)-65]||''}
+                    });
                 }
 
+                document.getElementById('mpp-edit-expl-input')?.answerStudio?.markSaved();
                 window.renderDeckCard();
             } catch (err) {
                 alert("Failed to save live edit: " + err.message);
@@ -5009,7 +5028,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                         || window.MPP_medpyqExplanations[curUpper]
                         || displayedQ.explanation
                         || '';
-                    const safeExpl = curExpl.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const safeExpl = curExpl.replace(/&/g,'&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
                     let mcqEditorFieldsHtml = '';
                     if (isMCQ) {

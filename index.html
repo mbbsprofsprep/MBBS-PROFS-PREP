@@ -454,7 +454,7 @@ if (inst.id === 'deoghar' && year.id === '2') {
 
         document.addEventListener('DOMContentLoaded', () => {
             if (localStorage.getItem('theme') === 'dark') { document.documentElement.classList.add('dark'); const icon = document.getElementById('theme-icon'); if(icon) icon.innerText = '☀️'; }
-            window.init3D(); 
+            try { window.init3D(); } catch (err) { console.warn('3D background unavailable; continuing with portal.', err); }
             window.app.init(); 
 
             window.addEventListener('popstate', (e) => {

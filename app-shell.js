@@ -3204,7 +3204,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             });
         }
 
-        const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js");
+        const { initializeApp, getApps } = await import("./firebase-secure-app.mjs");
         const { getAuth, signInWithEmailAndPassword, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js");
         const { getDatabase, ref, get, set, update, onValue } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
 
@@ -5206,7 +5206,7 @@ if ('serviceWorker' in navigator) {
     };
 
     window.MPP_ensureProfsFirebase = async function() {
-        const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js");
+        const { initializeApp, getApps } = await import("./firebase-secure-app.mjs");
         const { getDatabase } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
         const { getAuth } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js");
 

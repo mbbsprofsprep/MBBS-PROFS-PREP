@@ -8,7 +8,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
     <!-- KaTeX for medical/biochem equations -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
@@ -23,13 +23,13 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ["Inter", "system-ui", "sans-serif"],
-                        display: ["Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"]
+                        sans: ["Plus Jakarta Sans", "sans-serif"],
+                        display: ["Plus Jakarta Sans", "sans-serif"]
                     },
                     colors: {
                         brand: {
                             50: "#f0f9ff", 100: "#e0f2fe", 200: "#bae6fd",
-                            300: "#7dd3fc", 400: "#38bdf8", 500: "#0ea5e9",
+                            300: "#7dd3fc", 400: "#3395ff", 500: "#0ea5e9",
                             600: "#0284c7", 700: "#0369a1", 800: "#075985", 900: "#0c4a6e"
                         },
                         accent: { 400: "#fbbf24", 500: "#f59e0b", 600: "#d97706" },
@@ -53,7 +53,7 @@
         }
 
         body {
-            font-family: "Inter", system-ui, sans-serif;
+            font-family: "Plus Jakarta Sans", sans-serif;
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior-y: contain;
         }
@@ -68,7 +68,7 @@
             position: sticky;
             top: 0;
             z-index: 10;
-            background: #f1f5f9;
+            background: #e0f2fe;
             border-top: 1px solid #e2e8f0;
             border-bottom: 1px solid #e2e8f0;
             padding: 7px 10px;
@@ -296,7 +296,7 @@
         })();
     </script>
 </head>
-<body class="bg-slate-50 dark:bg-dark-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col">
+<body class="bg-brand-50 dark:bg-dark-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
     <!-- Announcement Banner + Top Navigation (Populated by js/ui-shell.js) -->
     <div id="mpp-banner-root"></div>
@@ -318,10 +318,10 @@
                         All Subjects
                     </a>
                     <span class="text-slate-300 dark:text-slate-600">•</span>
-                    <span id="page-college-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">AIIMS Deoghar</span>
+                    <span id="page-college-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-300">AIIMS Deoghar</span>
                     <span id="page-version-badge" class="hidden text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300"></span>
                 </div>
-                <h1 id="page-subject-title" class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                <h1 id="page-subject-title" class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-600 dark:text-brand-300">
                     Loading Subject...
                 </h1>
                 <p id="page-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-1">

@@ -8,7 +8,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -21,13 +21,13 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ["Inter", "system-ui", "sans-serif"],
-                        display: ["Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"]
+                        sans: ["Plus Jakarta Sans", "sans-serif"],
+                        display: ["Plus Jakarta Sans", "sans-serif"]
                     },
                     colors: {
                         brand: {
                             50: "#f0f9ff", 100: "#e0f2fe", 200: "#bae6fd",
-                            300: "#7dd3fc", 400: "#38bdf8", 500: "#0ea5e9",
+                            300: "#7dd3fc", 400: "#3395ff", 500: "#0ea5e9",
                             600: "#0284c7", 700: "#0369a1", 800: "#075985", 900: "#0c4a6e"
                         },
                         accent: { 400: "#fbbf24", 500: "#f59e0b", 600: "#d97706" },
@@ -48,13 +48,13 @@
             --safe-top: env(safe-area-inset-top, 0px);
         }
         body {
-            font-family: "Inter", system-ui, sans-serif;
+            font-family: "Plus Jakarta Sans", sans-serif;
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior-y: contain;
         }
         .multiselect-menu { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
         .multiselect-group-header {
-            position: sticky; top: 0; z-index: 10; background: #f1f5f9;
+            position: sticky; top: 0; z-index: 10; background: #e0f2fe;
             border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
             padding: 7px 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
             text-transform: uppercase; color: #0369a1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -116,7 +116,7 @@
         })();
     </script>
 </head>
-<body class="bg-slate-50 dark:bg-dark-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col">
+<body class="bg-brand-50 dark:bg-dark-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
     <div id="mpp-banner-root"></div>
     <div id="mpp-navbar-root"></div>
@@ -136,7 +136,7 @@
                     <span id="page-college-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">AIIMS Deoghar</span>
                     <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">Clinical / Practical</span>
                 </div>
-                <h1 id="page-subject-title" class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                <h1 id="page-subject-title" class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-600 dark:text-brand-300">
                     Loading Clinical Bank...
                 </h1>
                 <p id="page-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-1">

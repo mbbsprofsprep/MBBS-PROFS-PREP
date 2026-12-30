@@ -123,7 +123,7 @@ function injectPageAdminButtons() {
     bar.insertAdjacentHTML("afterbegin", `
         <button id="mpp-adm-hub-btn" type="button" onclick="window.MPPAdmin.openControlHub()" class="bg-sky-500 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase border-none cursor-pointer shadow-sm">⚙️ Hub &amp; Vault</button>
         <button id="mpp-adm-add-btn" type="button" onclick="window.MPPAdmin.openAddQuestionModal()" class="bg-brand-500 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase border-none cursor-pointer shadow-sm">➕ Add</button>
-        <button id="mpp-adm-anki-btn" type="button" onclick="document.getElementById('mpp-adm-anki-file').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase border-none cursor-pointer shadow-sm">📥 Anki</button>
+        <button id="mpp-adm-anki-btn" type="button" onclick="document.getElementById('mpp-adm-anki-file').click()" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase border-none cursor-pointer shadow-sm">📥 Anki</button>
         <input type="file" id="mpp-adm-anki-file" accept=".txt,.csv" class="hidden" onchange="window.MPPAdmin.handleAnkiFile(event)">`);
 }
 
@@ -359,9 +359,9 @@ function injectAdminModals() {
                     </div>
 
                     <!-- AI Vision Exam Paper Scanner + JS Snippet Injector -->
-                    <div class="p-4 rounded-xl bg-indigo-50/80 dark:bg-slate-800/90 border border-indigo-300 dark:border-indigo-700 space-y-2.5">
+                    <div class="p-4 rounded-xl bg-sky-50/80 dark:bg-slate-800/90 border border-sky-300 dark:border-sky-700 space-y-2.5">
                         <div class="flex justify-between items-center flex-wrap gap-2">
-                            <span class="text-xs font-black text-indigo-900 dark:text-indigo-300 uppercase">📸 AI Exam Scanner &amp; JS Snippet Injector</span>
+                            <span class="text-xs font-black text-sky-900 dark:text-sky-300 uppercase">📸 AI Exam Scanner &amp; JS Snippet Injector</span>
                             <div class="flex gap-1.5">
                                 <button type="button" onclick="document.getElementById('mpp-ai-keys-box').classList.toggle('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-700 text-white text-[10px] font-bold border-none cursor-pointer">🔑 AI Keys</button>
                                 <button type="button" onclick="window.MPPAdmin.copyArgonPrompt()" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-bold border-none cursor-pointer">📋 Copy Prompt</button>
@@ -383,12 +383,12 @@ function injectAdminModals() {
                                 <option value="auto-number">Auto-Number</option><option value="merge">Merge by QID</option>
                             </select>
                             <input type="file" id="mpp-ai-scan-input" accept="image/*,application/pdf" multiple class="hidden" onchange="window.MPPAdmin.scanExamPaperFiles(this.files); this.value='';">
-                            <button type="button" onclick="document.getElementById('mpp-ai-scan-input').click()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-extrabold border-none cursor-pointer">📤 Scan Paper</button>
+                            <button type="button" onclick="document.getElementById('mpp-ai-scan-input').click()" class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-[11px] font-extrabold border-none cursor-pointer">📤 Scan Paper</button>
                         </div>
 
                         <div id="mpp-ai-scan-status" class="hidden text-[11px] font-bold text-sky-600 dark:text-sky-400"></div>
-                        <textarea id="mpp-snippet-textarea" rows="5" placeholder='{ q: "DGT115", type: "Theory", stem: "<b>[LAQ]</b> ...", ans_key: "", chapter: "General", examBatch: "2024 Batch" },' class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-indigo-200 dark:border-slate-700 font-mono text-[11px] dark:text-emerald-300 outline-none resize-y"></textarea>
-                        <button type="button" onclick="window.MPPAdmin.injectSnippetToFirebase(this)" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase border-none cursor-pointer shadow">🚀 Inject &amp; Append Snippet to Firebase</button>
+                        <textarea id="mpp-snippet-textarea" rows="5" placeholder='{ q: "DGT115", type: "Theory", stem: "<b>[LAQ]</b> ...", ans_key: "", chapter: "General", examBatch: "2024 Batch" },' class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-sky-200 dark:border-slate-700 font-mono text-[11px] dark:text-emerald-300 outline-none resize-y"></textarea>
+                        <button type="button" onclick="window.MPPAdmin.injectSnippetToFirebase(this)" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs uppercase border-none cursor-pointer shadow">🚀 Inject &amp; Append Snippet to Firebase</button>
                     </div>
 
                     <!-- Sync Current Subject / GitHub JSON -> Firebase -->

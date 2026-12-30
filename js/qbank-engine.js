@@ -762,7 +762,7 @@ function renderTableRowHTML(rawQ, deckIdx) {
                 ${showCardBtn ? `
                     <div class="mt-2.5">
                         <button type="button" data-toggle-anscard="tbl_${escapeHtml(q.q)}" data-img="${escapeHtml(q.ans_image)}"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition">
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 transition">
                             ${cardOpen ? "🙈 Hide Answer Card" : "👁️ View Answer Card"}
                         </button>
                         <div data-anscard-host="tbl_${escapeHtml(q.q)}"></div>
@@ -1365,7 +1365,7 @@ async function hydrateExternalPGCard(cardEl, pgQid) {
                 }).join("")}
             </div>
         ` : ""}
-        ${pg.explanation ? `<details class="mt-2 text-xs"><summary class="cursor-pointer font-bold text-indigo-600 dark:text-indigo-400">Show PG Explanation</summary><div class="mpp-prose mt-1.5 p-2.5 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700">${renderRich(pg.explanation)}</div></details>` : ""}
+        ${pg.explanation ? `<details class="mt-2 text-xs"><summary class="cursor-pointer font-bold text-sky-600 dark:text-sky-400">Show PG Explanation</summary><div class="mpp-prose mt-1.5 p-2.5 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700">${renderRich(pg.explanation)}</div></details>` : ""}
     `;
     enhanceRichContainer(bodyEl);
 }
@@ -1447,14 +1447,14 @@ function buildTeenPattiSectionHTML(currentQ) {
 
                         if (card.kind === "pg") {
                             return `
-                                <div class="tp-patti ${posCls} bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/50 dark:to-dark-900 border border-indigo-200 dark:border-indigo-800 shadow-md p-4"
+                                <div class="tp-patti ${posCls} bg-gradient-to-br from-sky-50 to-white dark:from-sky-950/50 dark:to-dark-900 border border-sky-200 dark:border-sky-800 shadow-md p-4"
                                      data-tp-idx="${idx}" data-pg-qid="${escapeHtml(card.id)}">
                                     <!-- Peeking Left/Right Wing Strips -->
-                                    <div class="tp-wing-strip wing-left"><span class="text-[10px] font-black text-indigo-600">#${idx + 1}</span><span class="text-[9px] font-extrabold writing-vertical text-indigo-500">${escapeHtml(card.id.startsWith("TP_AUTO_")?"PYQ":card.id)}</span></div>
-                                    <div class="tp-wing-strip wing-right"><span class="text-[10px] font-black text-indigo-600">#${idx + 1}</span><span class="text-[9px] font-extrabold text-indigo-500">${escapeHtml(card.id.startsWith("TP_AUTO_")?"PYQ":card.id)}</span></div>
+                                    <div class="tp-wing-strip wing-left"><span class="text-[10px] font-black text-sky-600">#${idx + 1}</span><span class="text-[9px] font-extrabold writing-vertical text-sky-500">${escapeHtml(card.id.startsWith("TP_AUTO_")?"PYQ":card.id)}</span></div>
+                                    <div class="tp-wing-strip wing-right"><span class="text-[10px] font-black text-sky-600">#${idx + 1}</span><span class="text-[9px] font-extrabold text-sky-500">${escapeHtml(card.id.startsWith("TP_AUTO_")?"PYQ":card.id)}</span></div>
 
                                     <div class="flex items-center justify-between gap-2 mb-2">
-                                        <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold tp-source-label">${card.id.startsWith("TP_AUTO_PROF_")?"Professional exam":card.id.startsWith("TP_AUTO_PG_")?"Entrance exam":`NEET-PG / INI-CET • ${escapeHtml(card.id)}`}</span>
+                                        <span class="px-2 py-0.5 rounded bg-sky-600 text-white text-[10px] font-extrabold tp-source-label">${card.id.startsWith("TP_AUTO_PROF_")?"Professional exam":card.id.startsWith("TP_AUTO_PG_")?"Entrance exam":`NEET-PG / INI-CET • ${escapeHtml(card.id)}`}</span>
                                         <span class="text-[10px] font-bold text-slate-400">Card ${idx + 1}</span>
                                     </div>
                                     <div class="tp-pg-body text-xs text-slate-400">Tap or swipe to load related question...</div>
@@ -1744,7 +1744,7 @@ export function renderDeckCard() {
                     </button>
                 ` : ""}
                 ${showAnsCardBtn ? `
-                    <button id="deck-toggle-anscard-btn" type="button" class="px-4 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-bold transition">
+                    <button id="deck-toggle-anscard-btn" type="button" class="px-4 py-2 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-bold transition">
                         ${ansCardOpen ? "🙈 Hide Answer Card" : "🖼️ View Answer Card"}
                     </button>
                 ` : ""}

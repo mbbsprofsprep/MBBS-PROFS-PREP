@@ -269,7 +269,7 @@ function renderAnnouncementBanner() {
         return;
     }
     root.innerHTML = `
-        <div class="fixed top-0 left-0 right-0 z-[1100] bg-gradient-to-r from-brand-600 via-sky-600 to-indigo-600 text-white text-xs font-bold px-4 py-2 flex items-center justify-center gap-3 shadow-md">
+        <div class="fixed top-0 left-0 right-0 z-[1100] bg-gradient-to-r from-brand-600 via-sky-600 to-sky-600 text-white text-xs font-bold px-4 py-2 flex items-center justify-center gap-3 shadow-md">
             <span class="truncate text-center">${escapeHtml(cfg.bannerText)}</span>
             <button id="mpp-banner-dismiss" type="button" aria-label="Dismiss announcement" class="text-white/80 hover:text-white text-base leading-none flex-shrink-0">&times;</button>
         </div>
@@ -664,7 +664,7 @@ function renderSidebar() {
                 <!-- Neuro-Recall Launcher + Subject Filter -->
                 <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 space-y-2.5 bg-slate-50/70 dark:bg-dark-800/40">
                     ${canNeuro && allEntries.length > 0 ? `
-                        <button id="sb-neuro-btn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-between">
+                        <button id="sb-neuro-btn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-600 to-violet-600 hover:from-sky-700 hover:to-violet-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-between">
                             <span>🧠 Launch Neuro-Recall 3D SRS</span>
                             <span class="px-2 py-0.5 rounded-full bg-white/20 text-[11px]">${dueCount} Due</span>
                         </button>
@@ -890,7 +890,7 @@ const neuroRecallApp = {
         const frontHtml = `
             <div class="space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-500">
-                    <span class="font-extrabold text-indigo-600 dark:text-indigo-400">${escapeHtml(card.subject || "")} • ${escapeHtml(card.q || "")}</span>
+                    <span class="font-extrabold text-sky-600 dark:text-sky-400">${escapeHtml(card.subject || "")} • ${escapeHtml(card.q || "")}</span>
                     <span class="font-bold">Card ${this.index + 1} / ${this.queue.length}</span>
                 </div>
                 <div class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-relaxed">${renderRichText(card.stem || "")}</div>
@@ -900,11 +900,11 @@ const neuroRecallApp = {
                         ${card.options.map((opt, i) => {
                             const letter = String.fromCharCode(65 + i);
                             const clean = String(opt).replace(/^[A-E][\.\)\:]\s*/i, "");
-                            return `<button type="button" data-nr-opt="${letter}" class="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-dark-800 hover:border-indigo-500 text-xs sm:text-sm font-medium transition"><span class="font-extrabold mr-1.5">${letter})</span>${escapeHtml(clean)}</button>`;
+                            return `<button type="button" data-nr-opt="${letter}" class="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-dark-800 hover:border-sky-500 text-xs sm:text-sm font-medium transition"><span class="font-extrabold mr-1.5">${letter})</span>${escapeHtml(clean)}</button>`;
                         }).join("")}
                     </div>
                 ` : `
-                    <button id="nr-reveal-btn" type="button" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm">Reveal Answer</button>
+                    <button id="nr-reveal-btn" type="button" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm shadow-sm">Reveal Answer</button>
                 `}
             </div>
         `;
@@ -912,7 +912,7 @@ const neuroRecallApp = {
         const backHtml = `
             <div class="space-y-3.5">
                 <div class="flex items-center justify-between text-xs">
-                    <span class="font-extrabold text-indigo-600 dark:text-indigo-400">Card ${this.index + 1} / ${this.queue.length}</span>
+                    <span class="font-extrabold text-sky-600 dark:text-sky-400">Card ${this.index + 1} / ${this.queue.length}</span>
                     <button id="nr-show-front" type="button" class="font-bold text-slate-500 hover:text-brand-600">&larr; View Question</button>
                 </div>
 

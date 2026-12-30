@@ -6615,7 +6615,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                 <div id="mpp-snippet-parse-status" class="text-[11px] font-bold text-slate-400">Waiting for snippet...</div>
             </div>
 
-            <button type="button" onclick="window.MPP_injectSnippetToFirebase(this)" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider border-none cursor-pointer shadow-md transition-all">
+            <button type="button" onclick="window.MPP_injectSnippetToFirebase(this)" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs uppercase tracking-wider border-none cursor-pointer shadow-md transition-all">
                 🚀 Inject &amp; Append Snippet to Firebase
             </button>
         </div>`;
@@ -7282,7 +7282,7 @@ STRICT OUTPUT FORMAT RULES:
 
                 <div style="display:flex;gap:7px;flex-wrap:wrap;">
                     <input type="file" id="mpp-ai-file-input" accept="image/*,application/pdf" multiple style="display:none;" />
-                    <button type="button" id="mpp-ai-upload-btn" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(37,99,235,0.35);">
+                    <button type="button" id="mpp-ai-upload-btn" style="background:linear-gradient(135deg,#0284c7,#0ea5e9);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(37,99,235,0.35);">
                         📤 Upload & Transcribe Paper (JPG/PNG/PDF)
                     </button>
                     <button type="button" id="mpp-ai-clean-sync-btn" title="Remove [LAQ]/[SAQ] prefixes, box marks distribution, and sync selected Exam Batch" style="background:#0f766e;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-weight:600;font-size:11.5px;cursor:pointer;">
@@ -8588,7 +8588,7 @@ STRICT OUTPUT FORMAT RULES:
         .dark mark.mpp-hl-blue{background:rgba(56,189,248,.3);color:#e0f2fe;}
         .dark mark.mpp-hl-orange{background:rgba(249,115,22,.34);color:#ffedd5;}
 
-        .mpp-media-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;margin:0 3px;border-radius:999px;border:1px solid #38bdf8;background:#e0f2fe;color:#0369a1;font:700 12px/1.35 system-ui,-apple-system,sans-serif;cursor:pointer;vertical-align:baseline;user-select:none;transition:transform .12s,background .15s;}
+        .mpp-media-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;margin:0 3px;border-radius:999px;border:1px solid #38bdf8;background:#e0f2fe;color:#0369a1;font:700 12px/1.35 'Plus Jakarta Sans',sans-serif;cursor:pointer;vertical-align:baseline;user-select:none;transition:transform .12s,background .15s;}
         .mpp-media-pill:hover{background:#bae6fd;} .mpp-media-pill:active{transform:scale(.96);}
         .mpp-media-pill.open{background:#0284c7;color:#fff;border-color:#0284c7;}
         .dark .mpp-media-pill{background:rgba(14,165,233,.18);border-color:rgba(56,189,248,.55);color:#7dd3fc;}
@@ -8600,7 +8600,7 @@ STRICT OUTPUT FORMAT RULES:
         .mpp-media-pill.kind-doc{border-color:#34d399;background:#d1fae5;color:#047857;}
         .dark .mpp-media-pill.kind-doc{background:rgba(16,185,129,.2);color:#6ee7b7;}
 
-        .mpp-media-drawer{margin:10px 0 12px;border-radius:14px;border:1px solid #cbd5e1;background:#f8fafc;overflow:hidden;box-shadow:0 8px 20px rgba(15,23,42,.08);font-family:system-ui,-apple-system,sans-serif;}
+        .mpp-media-drawer{margin:10px 0 12px;border-radius:14px;border:1px solid #cbd5e1;background:#f8fafc;overflow:hidden;box-shadow:0 8px 20px rgba(15,23,42,.08);font-family:'Plus Jakarta Sans',sans-serif;}
         .dark .mpp-media-drawer{background:#0f172a;border-color:#334155;}
         .mpp-md-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;flex-wrap:wrap;}
         .dark .mpp-md-bar{background:#1e293b;border-color:#334155;color:#e2e8f0;}
@@ -8622,10 +8622,10 @@ STRICT OUTPUT FORMAT RULES:
         .mpp-md-thumbs img{width:54px;height:40px;object-fit:cover;border-radius:6px;cursor:pointer;opacity:.58;border:2px solid transparent;flex-shrink:0;background:#0f172a;}
         .mpp-md-thumbs img.active{opacity:1;border-color:#0284c7;}
 
-        #mpp-tk-popover{position:fixed;z-index:99980;width:278px;max-width:92vw;background:#fff;color:#0f172a;border-radius:14px;border:1px solid #cbd5e1;box-shadow:0 20px 45px rgba(2,6,23,.28);overflow:hidden;font-family:system-ui,-apple-system,sans-serif;animation:mppPop .14s ease-out;}
+        #mpp-tk-popover{position:fixed;z-index:99980;width:278px;max-width:92vw;background:#fff;color:#0f172a;border-radius:14px;border:1px solid #cbd5e1;box-shadow:0 20px 45px rgba(2,6,23,.28);overflow:hidden;font-family:'Plus Jakarta Sans',sans-serif;animation:mppPop .14s ease-out;}
         .dark #mpp-tk-popover{background:#0f172a;color:#f1f5f9;border-color:#334155;}
         @keyframes mppPop{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:scale(1);}}
-        .mpp-tk-head{padding:9px 12px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;}
+        .mpp-tk-head{padding:9px 12px;background:linear-gradient(135deg,#0284c7,#0ea5e9);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;}
         .mpp-tk-list{padding:6px;display:flex;flex-direction:column;gap:4px;}
         .mpp-tk-item{width:100%;text-align:left;padding:9px 10px;border-radius:9px;border:1px solid transparent;background:transparent;color:inherit;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:12.5px;font-weight:700;}
         .mpp-tk-item:hover{background:#f0f9ff;border-color:#bae6fd;color:#0369a1;}
@@ -8635,7 +8635,7 @@ STRICT OUTPUT FORMAT RULES:
         .mpp-tk-sub{display:block;font-size:10.5px;font-weight:500;opacity:.7;margin-top:1px;}
 
         .mpp-ve-active{outline:2.5px solid #0284c7!important;outline-offset:4px;border-radius:12px;background:rgba(14,165,233,.03);}
-        .mpp-ve-dock{position:sticky;top:64px;z-index:9500;margin-bottom:10px;padding:8px;border-radius:12px;border:1.5px solid #0284c7;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);box-shadow:0 12px 30px rgba(2,132,199,.2);display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-family:system-ui,-apple-system,sans-serif;}
+        .mpp-ve-dock{position:sticky;top:64px;z-index:9500;margin-bottom:10px;padding:8px;border-radius:12px;border:1.5px solid #0284c7;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);box-shadow:0 12px 30px rgba(2,132,199,.2);display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-family:'Plus Jakarta Sans',sans-serif;}
         .dark .mpp-ve-dock{background:rgba(15,23,42,.97);border-color:#38bdf8;}
         .mpp-ve-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:none;}
         .dark .mpp-ve-btn{background:#1e293b;border-color:#475569;color:#f1f5f9;}
@@ -8650,7 +8650,7 @@ STRICT OUTPUT FORMAT RULES:
         .mpp-callout-box{margin:8px 0;padding:10px 12px;border-radius:10px;border-left:4px solid #f59e0b;background:#fffbeb;color:#78350f;font-size:13px;}
         .dark .mpp-callout-box{background:rgba(245,158,11,.14);color:#fef3c7;}
 
-        .mpp-modal-bg{position:fixed;inset:0;z-index:99985;background:rgba(2,6,23,.76);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;}
+        .mpp-modal-bg{position:fixed;inset:0;z-index:99985;background:rgba(2,6,23,.76);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;font-family:'Plus Jakarta Sans',sans-serif;}
         .mpp-modal-box{width:100%;max-width:900px;max-height:90vh;background:#fff;color:#0f172a;border-radius:16px;border:1px solid #cbd5e1;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 55px rgba(0,0,0,.45);}
         .dark .mpp-modal-box{background:#0f172a;color:#f1f5f9;border-color:#334155;}
         .mpp-modal-box.narrow{max-width:440px;}
@@ -8839,7 +8839,7 @@ STRICT OUTPUT FORMAT RULES:
     function toast(msg, bg = "#0f172a") {
         const el = document.createElement("div");
         el.textContent = msg;
-        el.style.cssText = `position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:999999;background:${bg};color:#fff;padding:9px 16px;border-radius:10px;font:700 12.5px system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,.35);max-width:92vw;text-align:center;`;
+        el.style.cssText = `position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:999999;background:${bg};color:#fff;padding:9px 16px;border-radius:10px;font:700 12.5px 'Plus Jakarta Sans',sans-serif;box-shadow:0 10px 25px rgba(0,0,0,.35);max-width:92vw;text-align:center;`;
         document.body.appendChild(el);
         setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .25s"; setTimeout(() => el.remove(), 260); }, 2600);
     }
@@ -8851,7 +8851,7 @@ STRICT OUTPUT FORMAT RULES:
         lb.innerHTML = `
             <button type="button" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:999px;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:24px;cursor:pointer;">&times;</button>
             <img id="mpp-lb-img" style="max-width:95vw;max-height:82vh;object-fit:contain;border-radius:10px;" />
-            ${caption ? `<div style="margin-top:10px;color:#e2e8f0;font:600 13px system-ui;text-align:center;max-width:720px;">${esc(caption)}</div>` : ""}
+            ${caption ? `<div style="margin-top:10px;color:#e2e8f0;font:600 13px 'Plus Jakarta Sans',sans-serif;text-align:center;max-width:720px;">${esc(caption)}</div>` : ""}
         `;
         lb.addEventListener("click", (e) => { if (e.target === lb || e.target.tagName === "BUTTON") lb.remove(); });
         document.body.appendChild(lb);

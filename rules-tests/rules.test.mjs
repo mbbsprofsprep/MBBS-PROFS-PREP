@@ -24,7 +24,7 @@ test('Profs native user cannot self-activate subscription but keeps progress wri
  await assertFails(update(ref(native),{'users/free/profile/name':'Another','users/free/subscription/status':'active'}));
  await assertSucceeds(set(ref(native,'users/free/profile/name'),'Another'));
  await assertFails(get(ref(native,'question_banks/deoghar/anatomy')));
- await assertSucceeds(get(ref(db('native',{email:'paid@example.com',email_verified:true}),'question_banks/deoghar/anatomy')));
+ await assertSucceeds(get(ref(db('newpaid',{email:'paid@example.com',email_verified:true}),'question_banks/deoghar/anatomy')));
  await assertSucceeds(set(ref(db('admin',{email:'pankajmahto109@gmail.com',email_verified:true}),'users/free/subscription/status'),'active'));
 });
 test('bridge reads only scoped banks and text plus metadata; cannot edit shared or personal data',async()=>{
@@ -77,4 +77,20 @@ test('study service is scoped and bridge can only read overrides',async()=>{
  for(const path of ['users/native','users/native/profile','users/native/subscription','users/native/profs_verified_payments','admin_private','profs_payment_orders','question_edits/deoghar/ANATOMY/undoStack'])await assertFails(get(ref(svc,path)));
  for(const path of ['users/native/subscription/status','users/native/profile/name','users/native/profs_verified_payments/order_fake','users/'+uid+'/solved/deoghar/ANATOMY/A1','question_banks/deoghar/anatomy/qnaData/A1/q','profs_payment_orders/order_fake','question_edits/deoghar/ANATOMY/undoStack'])await assertFails(set(ref(svc,path),'blocked'));
  for(const client of [db('medpyq_bridge_study_service'),db('ordinary',{profsStudyService:true}),bridge])await assertFails(set(ref(client,p),{ans:'C'}));
+});
+
+// Fail closed for legacy and expired entitlements; keep previews and known public flags available.
+test('security hardening denies premium answers, data, and corrections to free/expired/legacy users',async()=>{
+ for(const uid of ['free','expired','native']){
+  const d=db(uid);
+  for(const path of ['question_banks/deoghar/anatomy','answers/deoghar/anatomy/A1/text','clinical_data/one','question_edits/deoghar/anatomy','cross_links/one'])await assertFails(get(ref(d,path)));
+ }
+ for(const path of ['question_banks/deoghar/anatomy','answers/deoghar/anatomy/A1/text','clinical_data/one','cross_links/one'])await assertSucceeds(get(ref(db('newpaid'),path)));
+});
+test('unknown settings remain private; known feature flags are public',async()=>{
+ const adminDb=db('admin',{email:'pankajmahto109@gmail.com',email_verified:true});
+ await assertSucceeds(set(ref(adminDb,'settings/internal_fixture'),{value:'private'}));
+ await assertSucceeds(set(ref(adminDb,'settings/global/showNeuroRecall'),true));
+ await assertFails(get(ref(db('free'),'settings/internal_fixture')));
+ await assertSucceeds(get(ref(db('free'),'settings/global/showNeuroRecall')));
 });

@@ -1,3 +1,39 @@
+// Security boundary for untrusted rich-text. Standalone to serve existing classic scripts.
+window.MPP_safeContent=(()=>{
+// Only allow inert rich-text content in question/answer rendering. Never sanitize UI templates.
+const tags=new Set('P BR DIV SPAN STRONG B I EM U S DEL STRIKE SUB SUP UL OL LI TABLE THEAD TBODY TFOOT TR TH TD CAPTION COLGROUP COL H1 H2 H3 H4 H5 H6 BLOCKQUOTE PRE CODE IMG FIGURE FIGCAPTION HR A SMALL MARK DL DT DD'.split(' '));
+const blocked=new Set('SCRIPT STYLE IFRAME FRAME FRAMESET OBJECT EMBED SVG MATH FORM INPUT BUTTON LINK META TEXTAREA TEMPLATE NOSCRIPT VIDEO AUDIO SOURCE BASE'.split(' '));
+const htmlNS='http://www.w3.org/1999/xhtml';
+function escapeHTML(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function safeContentUrl(value,base=globalThis.document?.baseURI){
+ if(typeof value!=='string'||!value.trim())return '';
+ try{const u=new URL(value,base);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
+function safeImageAttr(value){return escapeHTML(safeContentUrl(value));}
+function safeContent(raw){
+ const template=document.createElement('template');template.innerHTML=String(raw??'');
+ const out=document.createElement('div');
+ function copy(n,parent,depth=0){
+  if(depth>100)return;
+  if(n.nodeType===3){parent.append(document.createTextNode(n.textContent));return;}
+  if(n.nodeType!==1||n.namespaceURI!==htmlNS||blocked.has(n.tagName))return;
+  let target=parent;
+  if(tags.has(n.tagName)){
+   const el=document.createElement(n.tagName.toLowerCase());
+   if(n.tagName==='IMG'){const s=safeContentUrl(n.getAttribute('src'));if(!s)return;el.src=s;el.alt=n.getAttribute('alt')||'Medical illustration';el.loading='lazy';el.referrerPolicy='no-referrer';}
+   if(n.tagName==='A'){const h=safeContentUrl(n.getAttribute('href'));if(h){el.href=h;el.target='_blank';el.rel='noopener noreferrer';}}
+   for(const k of ['rowspan','colspan','start','value','span','width','height']){const v=n.getAttribute(k);if(v!=null&&/^[0-9]{1,4}$/.test(v)&&+v>0&&+v<=2000)el.setAttribute(k,v);}
+   for(const k of ['text-align','font-weight','font-style','text-decoration','vertical-align','color','background-color']){let v=n.style?.getPropertyValue(k);if(v&&/^[a-zA-Z0-9#(),.% -]{1,80}$/.test(v))el.style.setProperty(k,v);}
+   if(n.tagName==='DIV'&&n.classList.contains('markdown-table-wrapper'))el.className='markdown-table-wrapper';
+   parent.append(el);target=el;
+  }
+  for(const child of n.childNodes)copy(child,target,depth+1);
+ }
+ for(const child of template.content.childNodes)copy(child,out);
+ return out.innerHTML;
+}
+
+return safeContent;})();
 // Canonical chapter projection; intentionally never writes to Firebase.
 const mppCurriculumReady=Promise.all([import('./curriculum-core.mjs'),import('./curriculum-ui.mjs'),import('./global-tag-core.mjs'),fetch('profs-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([core,ui,tags,catalog])=>{window.MPP_curriculumTools={...core,...ui,canonicalSubject:tags.canonicalSubject,catalog};return window.MPP_curriculumTools;}).catch(e=>{console.warn('Curriculum controls unavailable',e);return null;});
 function mppProjectCurriculum(bank){const t=window.MPP_curriculumTools;if(!t)return bank;const sub=t.canonicalSubject(window.SUBJECT_CODE||window.location.pathname.split('/').pop()?.replace(/-review\.html$/,''));return t.projectProfBank(bank,t.catalog[sub]||[]);}
@@ -1805,16 +1841,17 @@ window.sharedRenderMarkdown = function(text) {
     const mathBlocks = [];
     const storeMath = (latex, displayMode) => {
         const token = `@@MATH_${mathBlocks.length}@@`;
-        let rendered = latex;
+        let rendered = String(latex).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         if (typeof katex !== 'undefined') {
             try {
                 rendered = katex.renderToString(latex.trim(), {
                     displayMode: displayMode,
                     throwOnError: false,
-                    strict: false
+                    strict: false,
+                    trust: false
                 });
             } catch (e) {
-                rendered = `<code>${latex}</code>`;
+                rendered = `<code>${String(latex).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</code>`;
             }
         }
         mathBlocks.push(rendered);
@@ -1839,48 +1876,13 @@ window.sharedRenderMarkdown = function(text) {
 
     processedText = processedText.replace(/@@CODEBLOCK_(\d+)@@/g, (m, idx) => codeBlocks[Number(idx)]);
 
-    const ytMarkdownRegex = /\[([^\]]+)\]\((?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?|shorts)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})[^\)]*\)/g;
-    processedText = processedText.replace(ytMarkdownRegex, (match, title, videoId) => {
-        const uniqueId = 'yt-' + Math.random().toString(36).substring(2, 11);
-        return `<div class="yt-container my-4">
-                    <button type="button" onclick="window.toggleYT('${uniqueId}', '${videoId}')" class="flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-bold text-sm bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 px-4 py-2.5 rounded-xl transition-colors border border-red-100 dark:border-red-900/50 w-full sm:w-auto shadow-sm">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                        <span class="yt-title text-left line-clamp-1 flex-1">▶ Play: ${title}</span>
-                    </button>
-                    <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative bg-slate-900 w-full" style="padding-top: 56.25%;"></div>
-                </div>`;
-    });
-
-    const ytRawRegex = /(^|\s)(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?|shorts)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:\S*)?/g;
-    processedText = processedText.replace(ytRawRegex, (match, space, videoId) => {
-        const uniqueId = 'yt-' + Math.random().toString(36).substring(2, 11);
-        return `${space}<div class="yt-container my-4">
-                    <button type="button" onclick="window.toggleYT('${uniqueId}', '${videoId}')" class="flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-bold text-sm bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 px-4 py-2.5 rounded-xl transition-colors border border-red-100 dark:border-red-900/50 w-full sm:w-auto shadow-sm">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                        <span class="yt-title text-left line-clamp-1 flex-1">▶ Play YouTube Video</span>
-                    </button>
-                    <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative bg-slate-900 w-full" style="padding-top: 56.25%;"></div>
-                </div>`;
-    });
-
-    const vidMarkdownRegex = /\[([^\]]+)\]\((https?:\/\/[^\s\)]+\.(?:mp4|webm|ogg)(?:\?[^\s\)]*)?)\)/gi;
-    processedText = processedText.replace(vidMarkdownRegex, (match, title, videoUrl) => {
-        const uniqueId = 'vid-' + Math.random().toString(36).substring(2, 11);
-        return `<div class="vid-container my-4">
-                    <button type="button" onclick="window.toggleWebVideo('${uniqueId}', '${videoUrl}')" class="flex items-center gap-2 text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-bold text-sm bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/20 dark:hover:bg-brand-900/40 px-4 py-2.5 rounded-xl transition-colors border border-brand-200 dark:border-brand-800/50 w-full sm:w-auto shadow-sm">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span class="vid-title text-left line-clamp-1 flex-1">🎬 Play Video: ${title}</span>
-                    </button>
-                    <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 bg-slate-900 w-full"></div>
-                </div>`;
-    });
-
+    // Leave media links as ordinary HTTPS links; never interpolate them into inline JavaScript.
     let rawHtml = typeof marked !== 'undefined' ? marked.parse(processedText, { gfm: true, breaks: true }) : processedText;
     rawHtml = rawHtml.replace(/<table>/g, '<div class="markdown-table-wrapper"><table>').replace(/<\/table>/g, '</table></div>');
 
-    rawHtml = rawHtml.replace(/@@MATH_(\d+)@@/g, (m, idx) => mathBlocks[Number(idx)]);
-
-    return rawHtml;
+    rawHtml = window.MPP_safeContent(rawHtml);
+    // Restore only renderer-generated math after sanitizing untrusted Markdown. KaTeX trust is disabled.
+    return rawHtml.replace(/@@MATH_(\d+)@@/g, (m, idx) => mathBlocks[Number(idx)] ?? m);
 };
 
 // ====================================================
@@ -3125,7 +3127,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             });
         }
 
-        const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js");
+        const { initializeApp, getApps } = await import("./firebase-secure-app.mjs");
         const { getAuth, signInWithEmailAndPassword, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js");
         const { getDatabase, ref, get, set, update, onValue } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
 
@@ -5126,7 +5128,7 @@ if ('serviceWorker' in navigator) {
     };
 
     window.MPP_ensureProfsFirebase = async function() {
-        const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js");
+        const { initializeApp, getApps } = await import("./firebase-secure-app.mjs");
         const { getDatabase } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
         const { getAuth } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js");
 

@@ -13,7 +13,13 @@
       },
       "$other": {
         ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'pankajmahto109@gmail.com' || auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com') && !auth.uid.matches(/^medpyq_bridge_/)",
-        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'pankajmahto109@gmail.com' || auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com') && !auth.uid.matches(/^medpyq_bridge_/)"
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'pankajmahto109@gmail.com' || auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com') && !auth.uid.matches(/^medpyq_bridge_/)",
+        "$subject": {
+          "showAnswers": {
+            ".read": "$other.matches(/^(delhi|deoghar|kalyani|bhubaneswar|bhopal|jodhpur|patna|raipur|rishikesh|mangalagiri|nagpur|gorakhpur|bathinda|guwahati|vijayawada|bilaspur|madurai|darbhanga|awantipora|rajkot|bibinagar|raebareli)$/) && $subject.matches(/^[A-Za-z0-9_]+$/)",
+            ".validate": "newData.isBoolean()"
+          }
+        }
       },
       "global": {
         ".read": false,

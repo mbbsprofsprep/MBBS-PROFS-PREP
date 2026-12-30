@@ -17,3 +17,9 @@
 
 ## Limitations
 None of these changes certify that the live service is secure. No production rules, payments, credentials, accounts or question data were modified by the PR. Public Git history and native bank fallback are separate migration work, and API keys/site configuration, App Check registration, IAM, private storage, MFA and alerts require owner-controlled console access.
+
+
+## Latest student-facing release reconciliation
+- Preserve the deployed availability catalogue, admin-only upload controls, safe parser/rendering and clean empty-bank UI.
+- Public availability flags are operational metadata only. Verify that the catalogue contains booleans and no private content. Verify publish, replacement and removal with admin access; guests and regular accounts must never modify the catalogue.
+- Subject pages now read only their public showAnswers flag, not the entire settings record. Verify ordinary signed-in readers and admin toggles, including pathology versions; verify private settings are not exposed. The 19 native review pages use the staged App Check wrapper. This reconciliation is not a production rules deployment or an emulator-test result.

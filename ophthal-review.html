@@ -261,7 +261,7 @@
         // 🔴 MASTER ROUTING CONTROLS
         // ====================================================================
         const urlParams = new URLSearchParams(window.location.search);
-        window.COLLEGE_CODE = urlParams.get('college') || 'deoghar'; 
+        window.COLLEGE_CODE = window.MPP_safeCollegeCode(urlParams.get('college')); 
         window.COLLEGE_NAME = "AIIMS " + window.COLLEGE_CODE.replace(/-/g, ' ').toUpperCase();
         
         // 🟢 SETTING TO FMT
@@ -299,41 +299,7 @@
         };
 
         // --- MARKDOWN RENDERER WITH YOUTUBE SUPPORT ---
-        window.renderMarkdown = function(text) {
-            if (!text) return "<em class='text-slate-400'>No answer provided yet.</em>";
-            
-            let processedText = text;
-            
-            // 1. Process Markdown-style YouTube links: [Video Title](https://youtu.be/XYZ)
-            const ytMarkdownRegex = /\[([^\]]+)\]\((?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?|shorts)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})[^\)]*\)/g;
-            processedText = processedText.replace(ytMarkdownRegex, (match, title, videoId) => {
-                const uniqueId = 'yt-' + Math.random().toString(36).substring(2, 11);
-                return `<div class="yt-container my-4">
-                            <button onclick="window.toggleYT('${uniqueId}', '${videoId}')" class="flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-bold text-sm bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 px-4 py-2.5 rounded-xl transition-colors border border-red-100 dark:border-red-900/50 w-full sm:w-auto shadow-sm">
-                                <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                                <span class="yt-title text-left line-clamp-1 flex-1">▶ Play: ${title}</span>
-                            </button>
-                            <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative bg-slate-900 w-full" style="padding-top: 56.25%;"></div>
-                        </div>`;
-            });
-
-            // 2. Process Raw YouTube links: https://youtu.be/XYZ 
-            const ytRawRegex = /(^|\s)(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?|shorts)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:\S*)?/g;
-            processedText = processedText.replace(ytRawRegex, (match, space, videoId) => {
-                const uniqueId = 'yt-' + Math.random().toString(36).substring(2, 11);
-                return `${space}<div class="yt-container my-4">
-                            <button onclick="window.toggleYT('${uniqueId}', '${videoId}')" class="flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-bold text-sm bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 px-4 py-2.5 rounded-xl transition-colors border border-red-100 dark:border-red-900/50 w-full sm:w-auto shadow-sm">
-                                <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                                <span class="yt-title text-left line-clamp-1 flex-1">▶ Play YouTube Video</span>
-                            </button>
-                            <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative bg-slate-900 w-full" style="padding-top: 56.25%;"></div>
-                        </div>`;
-            });
-
-            // Uses marked.js loaded in head
-            const rawHtml = marked.parse(processedText);
-            return rawHtml.replace(/<table>/g, '<div class="markdown-table-wrapper"><table>').replace(/<\/table>/g, '</table></div>');
-        };
+        window.renderMarkdown = function(text) { return window.sharedRenderMarkdown(text); };
 
         // --- YOUTUBE TOGGLE LOGIC ---
         window.toggleYT = function(containerId, videoId) {
@@ -405,7 +371,7 @@
             
             const bodyHtml = `
                 <div class="text-left space-y-4 mt-2">
-                    <p class="text-sm text-slate-600 dark:text-slate-400">Help us improve by reporting issues with Question <b>${qId}</b>.</p>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Help us improve by reporting issues with Question <b>${window.MPP_escapeHtml(qId)}</b>.</p>
                     <div>
                         <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2 tracking-wider">What's wrong?</label>
                         <div class="grid grid-cols-2 gap-2 mb-2">
@@ -422,7 +388,7 @@
                 </div>
             `;
             const footerHtml = `
-                <button onclick="window.submitReportToForm('${qId}', this)" class="w-full sm:w-auto px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-red-500/30">Submit Report</button>
+                <button onclick="window.submitReportToForm(${window.MPP_jsArg(qId)}, this)" class="w-full sm:w-auto px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-red-500/30">Submit Report</button>
                 <button onclick="window.closeModal()" class="w-full sm:w-auto px-6 py-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition-colors">Cancel</button>
             `;
             window.showModal("Report Issue", bodyHtml, footerHtml, "🚩");
@@ -494,7 +460,7 @@
             } catch (error) {
                 console.error("Error fetching data:", error);
                 if(tableBody) {
-                    tableBody.innerHTML = `<tr><td colspan="6" class="p-12 text-center text-red-500"><p class="font-bold text-lg">⚠️ Failed to load questions for ${window.COLLEGE_NAME}.</p><p class="text-sm">Please ensure <b>${window.SUBJECT_CODE.toLowerCase()}_aiims_${window.COLLEGE_CODE}_data.json</b> is uploaded to your server.</p></td></tr>`;
+                    window.MPP_showBankNotice('unavailable');
                 }
             }
         };
@@ -644,7 +610,7 @@
         }
 
         window.toggleGroup = function(unitName, isChecked) {
-            document.querySelectorAll(`input[data-group="${unitName}"]`).forEach(cb => {
+            document.querySelectorAll(`input[data-group="${window.MPP_escapeHtml(unitName)}"]`).forEach(cb => {
                 if (cb.checked !== isChecked) { cb.checked = isChecked; window.handleCheckboxChange('chapterSelect', cb.value, 'chapters', 'Chapter'); }
             });
         }
@@ -661,16 +627,16 @@
             if (isGrouped) {
                 items.forEach(group => {
                     if (typeof group === 'string') {
-                        listHtml += `<label class="multiselect-option"><input type="checkbox" value="${group}" onchange="window.handleCheckboxChange('${dropdownId}', this.value, '${filterSetKey}', '${label}')"><span>${group}</span></label>`;
+                        listHtml += `<label class="multiselect-option"><input type="checkbox" value="${window.MPP_escapeHtml(group)}" onchange="window.handleCheckboxChange('${dropdownId}', this.value, '${filterSetKey}', '${label}')"><span>${window.MPP_escapeHtml(group)}</span></label>`;
                     } else if (group.chapters) {
-                        listHtml += `<label class="multiselect-group-header"><input type="checkbox" onclick="window.toggleGroup('${group.unit}', this.checked)"><span>${group.unit}</span></label>`;
+                        listHtml += `<label class="multiselect-group-header"><input type="checkbox" onclick="window.toggleGroup(${window.MPP_jsArg(group.unit)}, this.checked)"><span>${window.MPP_escapeHtml(group.unit)}</span></label>`;
                         group.chapters.forEach(chapter => {
-                             listHtml += `<label class="multiselect-option"><input type="checkbox" value="${chapter}" data-group="${group.unit}" onchange="window.handleCheckboxChange('${dropdownId}', this.value, '${filterSetKey}', '${label}')"><span>${chapter}</span></label>`;
+                             listHtml += `<label class="multiselect-option"><input type="checkbox" value="${window.MPP_escapeHtml(chapter)}" data-group="${window.MPP_escapeHtml(group.unit)}" onchange="window.handleCheckboxChange('${dropdownId}', this.value, '${filterSetKey}', '${label}')"><span>${window.MPP_escapeHtml(chapter)}</span></label>`;
                         });
                     }
                 });
             } else {
-                items.forEach(item => { listHtml += `<label class="multiselect-option"><input type="checkbox" value="${item}" onchange="window.handleCheckboxChange('${dropdownId}', this.value, '${filterSetKey}', '${label}')"><span>${item}</span></label>`; });
+                items.forEach(item => { listHtml += `<label class="multiselect-option"><input type="checkbox" value="${window.MPP_escapeHtml(item)}" onchange="window.handleCheckboxChange('${dropdownId}', this.value, '${filterSetKey}', '${label}')"><span>${window.MPP_escapeHtml(item)}</span></label>`; });
             }
             container.innerHTML = `<div class="multiselect-container"><button type="button" class="multiselect-btn" onclick="window.toggleDropdown('${dropdownId}')"><span id="${dropdownId}Text" class="text-slate-400 dark:text-slate-500">All ${label}s</span><svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button><div id="${dropdownId}Menu" class="multiselect-menu">${listHtml}</div></div>`;
         }
@@ -690,7 +656,7 @@
 
             const liveAns = window.liveAnswers[qId] ? window.liveAnswers[qId].text : "";
             const adminEmails = ["pankajmahto109@gmail.com", "educateindiainstitute@gmail.com", "indrajeet91434@gmail.com", "pankajkumarmahto1009@gmail.com"];
-            const isAdmin = window.currentUserObj && adminEmails.includes(window.currentUserObj.email.toLowerCase());
+            const isAdmin = window.isUserAdmin?.() === true;
 
             let bodyHtml = `
                 <div class="mb-6 bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
@@ -711,9 +677,9 @@
                         <div class="px-5 pt-3 pb-1 border-b border-slate-100 dark:border-slate-800 shrink-0">
                             <p class="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Image: ![alt](url) &nbsp;|&nbsp; Audio: &lt;audio src="url"&gt; &nbsp;|&nbsp; YouTube: Just paste link!</p>
                         </div>
-                        <textarea id="admin-ans-modal-${qId}" oninput="window.updatePreviewModal('${qId}')" class="flex-1 w-full p-5 bg-transparent text-sm text-slate-800 dark:text-slate-200 outline-none resize-none custom-scrollbar" placeholder="Paste your markdown from Gemini here...">${liveAns}</textarea>
+                        <textarea id="admin-ans-modal-${window.MPP_escapeHtml(qId)}" oninput="window.updatePreviewModal(${window.MPP_jsArg(qId)})" class="flex-1 w-full p-5 bg-transparent text-sm text-slate-800 dark:text-slate-200 outline-none resize-none custom-scrollbar" placeholder="Paste your markdown from Gemini here...">${window.MPP_escapeHtml(liveAns)}</textarea>
                         <div class="p-4 bg-brand-50/50 dark:bg-slate-800/50 border-t border-brand-100 dark:border-brand-800 shrink-0">
-                            <button onclick="window.saveAdminAnswer('${qId}', this, 'modal')" class="w-full py-3.5 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl shadow-lg shadow-brand-500/30 transition-all active:scale-95 text-sm uppercase tracking-wider">Publish Answer</button>
+                            <button onclick="window.saveAdminAnswer(${window.MPP_jsArg(qId)}, this, 'modal')" class="w-full py-3.5 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl shadow-lg shadow-brand-500/30 transition-all active:scale-95 text-sm uppercase tracking-wider">Publish Answer</button>
                         </div>
                     </div>
 
@@ -722,7 +688,7 @@
                         <div class="bg-green-50 dark:bg-green-900/20 px-5 py-3 border-b border-green-200 dark:border-green-900/50 shrink-0">
                             <span class="text-xs font-black text-green-700 dark:text-green-400 uppercase tracking-widest">Live Student Preview</span>
                         </div>
-                        <div id="admin-preview-modal-${qId}" class="flex-1 w-full p-6 overflow-y-auto custom-scrollbar markdown-body">
+                        <div id="admin-preview-modal-${window.MPP_escapeHtml(qId)}" class="flex-1 w-full p-6 overflow-y-auto custom-scrollbar markdown-body">
                             ${window.renderMarkdown(liveAns)}
                         </div>
                     </div>
@@ -758,24 +724,24 @@
             tbody.innerHTML = ''; 
             
             const adminEmails = ["pankajmahto109@gmail.com", "educateindiainstitute@gmail.com", "indrajeet91434@gmail.com", "pankajkumarmahto1009@gmail.com"];
-            const isAdmin = window.currentUserObj && window.currentUserObj.email && adminEmails.includes(window.currentUserObj.email.toLowerCase());
+            const isAdmin = window.isUserAdmin?.() === true;
             
             window.displayData.forEach((item, index) => {
                 const row = tbody.insertRow();
                 row.className = 'hover:bg-brand-50 dark:hover:bg-slate-800 group border-b border-slate-200 dark:border-slate-800'; 
                 row.setAttribute('data-index', index);
                 
-                let cell1 = row.insertCell(); cell1.className = 'px-4 py-4 text-center font-bold text-brand-600 dark:text-brand-400 border-r border-slate-200 dark:border-slate-800 align-middle'; cell1.innerHTML = item.q;
+                let cell1 = row.insertCell(); cell1.className = 'px-4 py-4 text-center font-bold text-brand-600 dark:text-brand-400 border-r border-slate-200 dark:border-slate-800 align-middle'; cell1.textContent = item.q;
                 let cell2 = row.insertCell(); cell2.className = 'px-6 py-4 align-top';
                 
                 let qHtml = ''; const cleanStem = item.stem.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\\text{([^}]+)}/g, '$1').replace(/\$/g, ''); 
 
                 if (item.type === 'MCQ') {
-                    qHtml += `<span class="block font-semibold mb-2 text-slate-900 dark:text-white">${cleanStem}</span><div class="space-y-1 mb-2">`;
+                    qHtml += `<span class="block font-semibold mb-2 text-slate-900 dark:text-white">${window.MPP_safeContent(cleanStem)}</span><div class="space-y-1 mb-2">`;
                     if (item.options && Array.isArray(item.options)) {
                          item.options.forEach((option, idx) => {
                             const optionLetter = window.optionLetters[idx] || '-'; const isCorrect = optionLetter === item.ans_key; const cleanOption = option.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\\text{([^}]+)}/g, '$1').replace(/\$/g, '');
-                            qHtml += isCorrect ? `<div class="text-sm text-slate-600 dark:text-slate-400 ml-2"><span class="correct-option">${optionLetter}) ${cleanOption}</span></div>` : `<div class="text-sm text-slate-600 dark:text-slate-400 ml-2">${optionLetter}) ${cleanOption}</div>`;
+                            qHtml += isCorrect ? `<div class="text-sm text-slate-600 dark:text-slate-400 ml-2"><span class="correct-option">${optionLetter}) ${window.MPP_safeContent(cleanOption)}</span></div>` : `<div class="text-sm text-slate-600 dark:text-slate-400 ml-2">${optionLetter}) ${window.MPP_safeContent(cleanOption)}</div>`;
                         });
                     }
                     qHtml += '</div>';
@@ -787,7 +753,7 @@
                         marksDisplay = `<div class="mt-2 text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30 inline-block px-2 py-1 rounded border border-brand-200 dark:border-brand-700">${markMatch[0]}</div>`;
                     }
                     
-                    qHtml += `<div class="theory-question shadow-sm dark:bg-dark-surface dark:text-brand-200 dark:border-brand-500 text-left mb-2"><span>${stemWithoutMarks}</span>${marksDisplay}</div>`; 
+                    qHtml += `<div class="theory-question shadow-sm dark:bg-dark-surface dark:text-brand-200 dark:border-brand-500 text-left mb-2"><span>${window.MPP_safeContent(stemWithoutMarks)}</span>${marksDisplay}</div>`; 
                 }
 
                 // --- NEW UNIFIED POPUP ANSWER BUTTON ---
@@ -802,7 +768,7 @@
 
                     ansBlockHtml = `
                     <div class="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4">
-                        <button onclick="window.openAnswerModal('${item.q}')" class="w-full md:w-auto px-6 py-2.5 font-bold rounded-xl border transition-colors text-xs uppercase tracking-wider shadow-sm ${btnStyle}">
+                        <button onclick="window.openAnswerModal(${window.MPP_jsArg(item.q)})" class="w-full md:w-auto px-6 py-2.5 font-bold rounded-xl border transition-colors text-xs uppercase tracking-wider shadow-sm ${btnStyle}">
                             ${btnText}
                         </button>
                     </div>`;
@@ -815,18 +781,18 @@
                     qHtml += `
                     <div class="mt-4 border-t border-brand-100 dark:border-slate-800 pt-4">
                         <div class="flex items-center justify-end mb-3">
-                            <button onclick="window.toggleFlashcard('${item.q}')" class="flex items-center gap-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold py-2 px-4 rounded-lg transition-transform active:scale-95 shadow-lg shadow-brand-500/30">
+                            <button onclick="window.toggleFlashcard(${window.MPP_jsArg(item.q)})" class="flex items-center gap-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold py-2 px-4 rounded-lg transition-transform active:scale-95 shadow-lg shadow-brand-500/30">
                                 <span>👁️️ View Answer Card</span>
                             </button>
                         </div>
                         
-                        <div class="flashcard-container hidden w-full" id="container-${item.q}">
-                            <div class="flashcard-inner" id="card-${item.q}">
+                        <div class="flashcard-container hidden w-full" id="container-${window.MPP_escapeHtml(item.q)}">
+                            <div class="flashcard-inner" id="card-${window.MPP_escapeHtml(item.q)}">
                                 <div class="flashcard-front bg-slate-100 dark:bg-slate-800 rounded-xl p-4 flex items-center justify-center min-h-[100px] border border-slate-200 dark:border-slate-700">
                                     <p class="text-slate-400 font-bold animate-pulse">Flipping page...</p>
                                 </div>
                                 <div class="flashcard-back">
-                                    <img src="${item.ans_image}" class="w-full h-auto rounded-xl shadow-2xl border border-brand-200 dark:border-brand-800" alt="Answer for ${item.q}" loading="lazy">
+                                    <img src="${window.MPP_safeImageAttr(item.ans_image)}" class="w-full h-auto rounded-xl shadow-2xl border border-brand-200 dark:border-brand-800" alt="Answer for ${window.MPP_escapeHtml(item.q)}" loading="lazy">
                                 </div>
                             </div>
                         </div>
@@ -837,7 +803,7 @@
                 
                 let cell_type = row.insertCell(); cell_type.className = 'px-4 py-4 text-center align-middle';
                 const badgeColor = item.type === 'Theory' ? 'bg-accent-yellow/20 text-accent-yellowHover border-accent-yellow/40' : 'bg-brand-100 text-brand-800 border-brand-200 dark:bg-brand-900/30 dark:text-brand-200 dark:border-brand-700';
-                cell_type.innerHTML = `<span class="${badgeColor} border px-3 py-1 rounded-full text-xs font-bold shadow-sm whitespace-nowrap inline-block">${item.type}</span>`;
+                cell_type.innerHTML = `<span class="${badgeColor} border px-3 py-1 rounded-full text-xs font-bold shadow-sm whitespace-nowrap inline-block">${window.MPP_escapeHtml(item.type)}</span>`;
                 
                 let cell_chapter = row.insertCell(); cell_chapter.className = 'px-4 py-4 text-left align-middle border-l border-slate-100 dark:border-slate-800';
                 let chapterHtml = '';
@@ -845,14 +811,14 @@
                 const chArray = Array.isArray(item.chapter) ? item.chapter : [item.chapter];
                 chArray.forEach(ch => {
                     const unitName = window.getUnitForChapter(ch);
-                    chapterHtml += `<div class="flex flex-col mb-2 last:mb-0"><span class="text-[10px] uppercase tracking-wide text-slate-400 font-bold mb-1">${unitName}</span><span class="text-xs font-medium leading-relaxed text-slate-700 dark:text-slate-300">${ch}</span></div>`;
+                    chapterHtml += `<div class="flex flex-col mb-2 last:mb-0"><span class="text-[10px] uppercase tracking-wide text-slate-400 font-bold mb-1">${window.MPP_escapeHtml(unitName)}</span><span class="text-xs font-medium leading-relaxed text-slate-700 dark:text-slate-300">${window.MPP_escapeHtml(ch)}</span></div>`;
                 });
                 
                 cell_chapter.innerHTML = chapterHtml;
 
                 let cell_exam = row.insertCell(); cell_exam.className = 'px-4 py-4 text-xs text-slate-500 dark:text-slate-400 border-l border-slate-100 dark:border-slate-800 align-middle';
                 const batchString = Array.isArray(item.examBatch) ? item.examBatch.join(', ') : item.examBatch;
-                cell_exam.innerHTML = `<div class="uppercase font-bold text-[10px] text-slate-400 mb-1">${window.COLLEGE_NAME}</div><div class="font-semibold text-brand-600 dark:text-brand-400">${batchString}</div>`;
+                cell_exam.innerHTML = `<div class="uppercase font-bold text-[10px] text-slate-400 mb-1">${window.MPP_escapeHtml(window.COLLEGE_NAME)}</div><div class="font-semibold text-brand-600 dark:text-brand-400">${window.MPP_escapeHtml(batchString)}</div>`;
 
                 let cell_ai = row.insertCell(); cell_ai.className = 'px-4 py-4 text-center align-middle border-l border-slate-100 dark:border-slate-800';
                 
@@ -863,8 +829,8 @@
                 cell_ai.innerHTML = `
                     <div class="flex flex-col gap-1.5 items-center justify-center">
                         <button onclick="window.askAI(this, window.displayData[${index}])" class="w-full max-w-[80px] bg-green-500/10 dark:bg-green-500/20 text-green-600 dark:text-green-400 font-semibold py-1.5 px-2 rounded-lg text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 border border-green-500/20 hover:bg-green-500 hover:text-white transition-colors">AI Help</button>
-                        <button id="bmk-table-${item.q}" onclick="window.toggleBookmark(this, ${index})" class="w-full max-w-[80px] ${bmkClass} font-semibold py-1.5 px-2 rounded-lg text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 border hover:opacity-80 transition-colors">${bmkText}</button>
-                        <button onclick="window.openReportModal('${item.q}')" class="w-full max-w-[80px] bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 font-semibold py-1.5 px-2 rounded-lg text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 border border-red-100 dark:border-red-900/50 hover:bg-red-500 hover:text-white transition-colors">Report</button>
+                        <button id="bmk-table-${window.MPP_escapeHtml(item.q)}" onclick="window.toggleBookmark(this, ${index})" class="w-full max-w-[80px] ${bmkClass} font-semibold py-1.5 px-2 rounded-lg text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 border hover:opacity-80 transition-colors">${bmkText}</button>
+                        <button onclick="window.openReportModal(${window.MPP_jsArg(item.q)})" class="w-full max-w-[80px] bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 font-semibold py-1.5 px-2 rounded-lg text-[10px] uppercase tracking-wide flex items-center justify-center gap-1 border border-red-100 dark:border-red-900/50 hover:bg-red-500 hover:text-white transition-colors">Report</button>
                     </div>`;
             });
 
@@ -1117,7 +1083,7 @@
                 panel.classList.add('hidden');
                 const liveAns = window.liveAnswers[qId] ? window.liveAnswers[qId].text : "";
                 const adminEmails = ["pankajmahto109@gmail.com", "educateindiainstitute@gmail.com", "indrajeet91434@gmail.com", "pankajkumarmahto1009@gmail.com"];
-                const isAdmin = window.currentUserObj && adminEmails.includes(window.currentUserObj.email.toLowerCase());
+                const isAdmin = window.isUserAdmin?.() === true;
                 btn.innerHTML = isAdmin ? (liveAns ? '✍️ Edit / View Answer' : '➕ Add Answer') : '👁️ View Answer';
                 btn.classList.remove('bg-slate-200', 'text-slate-700', 'dark:bg-slate-700', 'dark:text-slate-300');
                 btn.classList.add('bg-brand-50', 'text-brand-600', 'dark:bg-slate-800', 'dark:text-brand-400');
@@ -1277,8 +1243,8 @@
                     <div class="space-y-2 max-h-48 overflow-y-auto custom-scrollbar px-2 pb-2 mt-1">
                         ${opts.map(opt => `
                         <label class="flex items-start gap-3 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors group">
-                            <input type="checkbox" value="${opt}" class="deck-filter-checkbox mt-1 w-4 h-4 text-brand-500 rounded border-slate-300 dark:border-slate-600 focus:ring-brand-500 bg-slate-50 dark:bg-slate-900 outline-none" data-category="${category}">
-                            <span class="text-sm font-medium text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white leading-snug">${opt}</span>
+                            <input type="checkbox" value="${window.MPP_escapeHtml(opt)}" class="deck-filter-checkbox mt-1 w-4 h-4 text-brand-500 rounded border-slate-300 dark:border-slate-600 focus:ring-brand-500 bg-slate-50 dark:bg-slate-900 outline-none" data-category="${category}">
+                            <span class="text-sm font-medium text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white leading-snug">${window.MPP_escapeHtml(opt)}</span>
                         </label>`).join('')}
                     </div>
                 </details>`;
@@ -1326,7 +1292,7 @@
 
             // Admin Authentication
             const adminEmails = ["pankajmahto109@gmail.com", "educateindiainstitute@gmail.com", "indrajeet91434@gmail.com", "pankajkumarmahto1009@gmail.com"];
-            const isAdmin = window.currentUserObj && window.currentUserObj.email && adminEmails.includes(window.currentUserObj.email.toLowerCase());
+            const isAdmin = window.isUserAdmin?.() === true;
 
             const cleanStem = q.stem.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
             let questionHtml = ''; let optsHtml = '';
@@ -1354,12 +1320,12 @@
                             <div class="pb-1 mb-2 border-b border-slate-200 dark:border-slate-700 shrink-0">
                                 <p class="text-[9px] text-slate-500 uppercase tracking-wider font-bold">Image: ![alt](url) &nbsp;|&nbsp; Audio: &lt;audio src="url"&gt; &nbsp;|&nbsp; YouTube: Just paste link!</p>
                             </div>
-                            <textarea id="admin-ans-deck-${q.q}" oninput="window.updatePreviewDeck('${q.q}')" class="w-full p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm h-48 focus:ring-2 focus:ring-brand-500 outline-none custom-scrollbar dark:text-white" placeholder="Paste markdown from Gemini here...">${liveAns}</textarea>
-                            <button onclick="window.saveAdminAnswer('${q.q}', this, 'deck')" class="mt-3 w-full py-3 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold rounded-xl shadow-lg shadow-brand-500/30 transition-all active:scale-95 uppercase tracking-wider">Publish Answer</button>
+                            <textarea id="admin-ans-deck-${window.MPP_escapeHtml(q.q)}" oninput="window.updatePreviewDeck(${window.MPP_jsArg(q.q)})" class="w-full p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm h-48 focus:ring-2 focus:ring-brand-500 outline-none custom-scrollbar dark:text-white" placeholder="Paste markdown from Gemini here...">${window.MPP_escapeHtml(liveAns)}</textarea>
+                            <button onclick="window.saveAdminAnswer(${window.MPP_jsArg(q.q)}, this, 'deck')" class="mt-3 w-full py-3 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold rounded-xl shadow-lg shadow-brand-500/30 transition-all active:scale-95 uppercase tracking-wider">Publish Answer</button>
                         </div>
                         <div class="bg-white dark:bg-dark-surface p-4 rounded-xl border border-green-200 dark:border-green-900/50 shadow-sm">
                             <label class="text-[10px] font-black text-green-600 dark:text-green-500 uppercase tracking-widest mb-3 block">Live Student Preview</label>
-                            <div id="admin-preview-deck-${q.q}" class="markdown-body">${window.renderMarkdown(liveAns)}</div>
+                            <div id="admin-preview-deck-${window.MPP_escapeHtml(q.q)}" class="markdown-body">${window.renderMarkdown(liveAns)}</div>
                         </div>
                     </div>`;
                 } else {
@@ -1371,17 +1337,17 @@
 
                 ansBlockHtml = `
                 <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <button id="btn-deck-ans-${q.q}" onclick="window.toggleDeckAnswerPanel('${q.q}')" class="w-full py-3 font-bold rounded-xl border transition-colors text-sm shadow-sm ${btnStyle}">
+                    <button id="btn-deck-ans-${window.MPP_escapeHtml(q.q)}" onclick="window.toggleDeckAnswerPanel(${window.MPP_jsArg(q.q)})" class="w-full py-3 font-bold rounded-xl border transition-colors text-sm shadow-sm ${btnStyle}">
                         ${btnText}
                     </button>
-                    <div id="deck-ans-panel-${q.q}" class="hidden mt-4 animate-fade-in">
+                    <div id="deck-ans-panel-${window.MPP_escapeHtml(q.q)}" class="hidden mt-4 animate-fade-in">
                         ${panelContent}
                     </div>
                 </div>`;
             }
 
             if (q.type === 'MCQ') {
-                questionHtml = `<div class="mb-4"><h2 class="text-xl font-bold text-slate-900 dark:text-white leading-snug text-left">${cleanStem}</h2></div>`;
+                questionHtml = `<div class="mb-4"><h2 class="text-xl font-bold text-slate-900 dark:text-white leading-snug text-left">${window.MPP_safeContent(cleanStem)}</h2></div>`;
                 if (q.options) { 
                     optsHtml = `<div class="space-y-3 pb-2">${q.options.map((opt, i) => { 
                         const letter = window.optionLetters[i] || '-'; 
@@ -1410,7 +1376,7 @@
                     marksDisplay = `<div class="mt-2 text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30 inline-block px-2 py-1 rounded border border-brand-200 dark:border-brand-700">${markMatch[0]}</div>`;
                 }
                 
-                questionHtml = `<div class="mb-4"><div class="theory-question shadow-sm dark:bg-dark-bg dark:text-brand-200 dark:border-brand-500 text-left"><span>${stemWithoutMarks}</span>${marksDisplay}</div></div>`; 
+                questionHtml = `<div class="mb-4"><div class="theory-question shadow-sm dark:bg-dark-bg dark:text-brand-200 dark:border-brand-500 text-left"><span>${window.MPP_safeContent(stemWithoutMarks)}</span>${marksDisplay}</div></div>`; 
 
                 // Append unified answer panel to Theory
                 questionHtml += ansBlockHtml;
@@ -1422,11 +1388,11 @@
             // 1. Build the Reusable Top Header
             const headerHtml = `
                 <div class="mb-4 flex justify-between items-center shrink-0">
-                    <span class="px-3 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-full text-xs font-bold border border-brand-200 dark:border-brand-800">${q.q}</span>
+                    <span class="px-3 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-full text-xs font-bold border border-brand-200 dark:border-brand-800">${window.MPP_escapeHtml(q.q)}</span>
                     <div class="flex gap-2">
-                        <button id="bmk-deck-${q.q}" onclick="window.toggleBookmark(this, ${realIndex})" class="px-3 py-1.5 rounded-lg ${bmkClass} text-xs font-bold border shadow-sm transition-colors">${bmkText}</button>
+                        <button id="bmk-deck-${window.MPP_escapeHtml(q.q)}" onclick="window.toggleBookmark(this, ${realIndex})" class="px-3 py-1.5 rounded-lg ${bmkClass} text-xs font-bold border shadow-sm transition-colors">${bmkText}</button>
                         <button onclick="window.askAI(this, window.displayData[${realIndex}])" class="px-3 py-1.5 rounded-lg bg-green-500/10 dark:bg-green-500/20 text-green-600 dark:text-green-400 text-xs font-bold hover:bg-green-50 hover:text-white dark:hover:bg-green-500 border border-green-500/20 shadow-sm flex items-center gap-1.5 transition-colors"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg> Ask AI</button>
-                        <button onclick="window.openReportModal('${q.q}')" title="Report Error" class="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 border border-red-100 dark:border-red-900/50 shadow-sm hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors">🚩</button>
+                        <button onclick="window.openReportModal(${window.MPP_jsArg(q.q)})" title="Report Error" class="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 border border-red-100 dark:border-red-900/50 shadow-sm hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors">🚩</button>
                     </div>
                 </div>
             `;
@@ -1434,7 +1400,7 @@
             // 2. Build the Reusable Bottom Tags
             const tagsHtml = `
                 <div class="flex flex-wrap gap-2">
-                    ${chArray.map(ch => `<span class="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase border border-slate-200 dark:border-slate-700">${ch}</span>`).join('')}
+                    ${chArray.map(ch => `<span class="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase border border-slate-200 dark:border-slate-700">${window.MPP_escapeHtml(ch)}</span>`).join('')}
                 </div>
             `;
 
@@ -1444,7 +1410,7 @@
             // 4. Construct the Back Face (If Admin & Image Exists)
             if (isAdmin && q.ans_image) {
                 ankiButtonHtml = `
-                    <button onclick="window.toggleFlashcard('deck-${q.q}')" class="flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-lg transition-transform active:scale-95 text-xs font-bold shadow-md shadow-brand-500/30 border-none">
+                    <button onclick="window.toggleFlashcard(${window.MPP_jsArg("deck-"+q.q)})" class="flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-lg transition-transform active:scale-95 text-xs font-bold shadow-md shadow-brand-500/30 border-none">
                         <span>👁️ View Answer Card</span>
                     </button>
                 `;
@@ -1458,19 +1424,19 @@
                             <div class="flex-1 relative w-full my-4 rounded-xl bg-slate-100 dark:bg-slate-900 overflow-hidden border border-slate-200 dark:border-slate-700 group">
                                 <!-- Inline Zoom Controls -->
                                 <div class="absolute top-4 right-4 z-50 flex flex-col gap-2 bg-white/90 dark:bg-slate-800/90 p-1.5 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                    <button onclick="window.zoomInCard('${q.q}')" class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-white font-bold transition-colors">➕</button>
-                                    <button onclick="window.zoomOutCard('${q.q}')" class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-white font-bold transition-colors">➖</button>
-                                    <button onclick="window.resetZoomCard('${q.q}')" class="w-8 h-8 flex items-center justify-center rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/50 dark:hover:bg-brand-800 text-brand-600 dark:text-brand-400 font-bold transition-colors text-xs">↺</button>
+                                    <button onclick="window.zoomInCard(${window.MPP_jsArg(q.q)})" class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-white font-bold transition-colors">➕</button>
+                                    <button onclick="window.zoomOutCard(${window.MPP_jsArg(q.q)})" class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-white font-bold transition-colors">➖</button>
+                                    <button onclick="window.resetZoomCard(${window.MPP_jsArg(q.q)})" class="w-8 h-8 flex items-center justify-center rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/50 dark:hover:bg-brand-800 text-brand-600 dark:text-brand-400 font-bold transition-colors text-xs">↺</button>
                                 </div>
 
-                                <div id="panzoom-wrapper-${q.q}" class="w-full h-full flex items-center justify-center cursor-move" style="touch-action: none;">
-                                    <img src="${q.ans_image}" class="max-w-full max-h-full object-contain pointer-events-none" alt="Answer for ${q.q}" loading="lazy">
+                                <div id="panzoom-wrapper-${window.MPP_escapeHtml(q.q)}" class="w-full h-full flex items-center justify-center cursor-move" style="touch-action: none;">
+                                    <img src="${window.MPP_safeImageAttr(q.ans_image)}" class="max-w-full max-h-full object-contain pointer-events-none" alt="Answer for ${window.MPP_escapeHtml(q.q)}" loading="lazy">
                                 </div>
                             </div>
 
                             <div class="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-4 shrink-0">
                                 ${tagsHtml}
-                                <button onclick="window.toggleFlashcard('deck-${q.q}')" class="flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-transform active:scale-95 border border-slate-200 dark:border-slate-700 text-xs font-bold shadow-sm">
+                                <button onclick="window.toggleFlashcard(${window.MPP_jsArg("deck-"+q.q)})" class="flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-transform active:scale-95 border border-slate-200 dark:border-slate-700 text-xs font-bold shadow-sm">
                                     <span>🔙 Back to Question</span>
                                 </button>
                             </div>
@@ -1481,8 +1447,8 @@
 
             // 5. Render the Full Anki-Style Card
             container.innerHTML = `
-                <div class="flashcard-container" id="container-deck-${q.q}">
-                    <div class="flashcard-inner" id="card-deck-${q.q}">
+                <div class="flashcard-container" id="container-deck-${window.MPP_escapeHtml(q.q)}">
+                    <div class="flashcard-inner" id="card-deck-${window.MPP_escapeHtml(q.q)}">
                         
                         <!-- FRONT FACE: Question & Options -->
                         <div class="flashcard-front">
@@ -1548,7 +1514,7 @@
                 document.getElementById('deck-nav-grid').innerHTML = window.activeDeckQuestions.map((q, i) => {
                     const st = window.deckStatus[q.q]; let cls = "deck-nav-btn";
                     if (st === 'correct') cls += " correct"; if (st === 'wrong') cls += " wrong"; if (i === window.deckIndex) cls += " active";
-                    return `<button onclick="window.deckIndex=${i}; window.toggleDeckDrawer(null); window.renderDeckCard();" class="${cls} border-none outline-none">${q.q}</button>`;
+                    return `<button onclick="window.deckIndex=${i}; window.toggleDeckDrawer(null); window.renderDeckCard();" class="${cls} border-none outline-none">${window.MPP_escapeHtml(q.q)}</button>`;
                 }).join('');
                 nav.classList.add('open');
             }
@@ -1630,7 +1596,7 @@
                 }
             } catch (e) {
                 console.error(e);
-                alert("Error syncing bookmark: " + e.message);
+                alert("Could not sync your bookmark. Please try again.");
             }
         };
 
@@ -1658,7 +1624,7 @@
                 await remove(ref(db, `users/${window.currentUserObj.uid}/bookmarks/${targetKey}`)); 
             } catch(e) { 
                 console.error(e);
-                alert("Failed to remove bookmark from cloud: " + e.message); 
+                alert("Could not remove the bookmark. Please try again."); 
             }
         };
 
@@ -1730,14 +1696,14 @@
                 if (window.currentUserObj.displayName !== name) { await updateProfile(window.currentUserObj, { displayName: name }); }
                 btn.innerText = "Saved!"; btn.classList.replace('bg-brand-500', 'bg-green-500');
                 setTimeout(() => { btn.innerText = originalText; btn.classList.replace('bg-green-500', 'bg-brand-500'); btn.disabled = false; window.userPanelApp.setView('menu'); }, 1000);
-            } catch(e) { alert(e.message); btn.disabled = false; btn.innerText = originalText; }
+            } catch(e) { alert("Could not save your changes. Please try again."); btn.disabled = false; btn.innerText = originalText; }
         };
 
         window.handleEmailLogin = (btn) => {
             const e = document.getElementById('login-email').value; const p = document.getElementById('login-pass').value;
             if(!e || !p) return window.showAuthError("Email/Pass required");
             const originalText = btn.innerText; btn.disabled = true; btn.innerText = "Verifying...";
-            signInWithEmailAndPassword(auth, e, p).catch(err => { btn.disabled = false; btn.innerText = originalText; window.showAuthError(err.message); });
+            signInWithEmailAndPassword(auth, e, p).catch(err => { btn.disabled = false; btn.innerText = originalText; window.showAuthError(window.MPP_friendlyAuthError(err)); });
         };
 
         window.handleEmailSignUp = async (btn) => {
@@ -1749,7 +1715,7 @@
                 const uc = await createUserWithEmailAndPassword(auth, e, p);
                 await updateProfile(uc.user, { displayName: n });
                 await set(ref(db, 'users/' + uc.user.uid + '/profile'), { fullName: n, email: e, joinYear: j, college: c, country: cy, city: city || "Not provided", phone: phone || "Not provided", createdAt: new Date().toISOString() });
-            } catch(err) { btn.disabled = false; btn.innerText = originalText; window.showAuthError(err.message); }
+            } catch(err) { btn.disabled = false; btn.innerText = originalText; window.showAuthError(window.MPP_friendlyAuthError(err)); }
         };
 
         window.handleForgotPass = () => {
@@ -1757,7 +1723,7 @@
             if(!e) return window.showAuthError("Enter email first");
             sendPasswordResetEmail(auth, e).then(() => {
                 const errDiv = document.getElementById('auth-error-msg'); errDiv.innerText = "Reset link sent! Check your inbox."; errDiv.classList.remove('hidden', 'bg-red-50', 'text-red-600', 'border-red-200'); errDiv.classList.add('bg-green-50', 'text-green-600', 'border-green-200');
-            }).catch(err => window.showAuthError(err.message));
+            }).catch(err => window.showAuthError(window.MPP_friendlyAuthError(err)));
         };
 
         window.firebaseSignOut = () => signOut(auth).then(() => window.location.reload());
@@ -1770,7 +1736,7 @@
 
             if (user) {
                 const email = user.email.toLowerCase().trim();
-                const isAdmin = allowedVIPs.includes(email);
+                const isAdmin = window.isUserAdmin?.(user) === true;
                 
                 // Show admin tools
                 if (coffeeBtn) coffeeBtn.style.display = isAdmin ? 'inline-block' : 'none';

@@ -1,3 +1,112 @@
+// Parse data-only object snippets; never execute pasted JavaScript.
+window.MPP_parseQuestionData = function(input) {
+ const source=String(input??'').trim(); if(source.length>4000000)throw new Error('Snippet is too large. Split it into smaller batches.');
+ let i=0; const fail=()=>{throw new Error('Invalid question snippet near character '+(i+1)+'. Only data literals are supported.');};
+ const skip=()=>{while(i<source.length){if(/\s/.test(source[i])){i++;continue;}if(source.startsWith('//',i)){while(i<source.length&&source[i]!=='\n')i++;continue;}if(source.startsWith('/*',i)){const end=source.indexOf('*/',i+2);if(end<0)fail();i=end+2;continue;}break;}};
+ const eat=c=>{skip();if(source[i]!==c)fail();i++;};
+ const str=()=>{const quote=source[i++];let out='';while(i<source.length){const ch=source[i++];if(ch===quote)return out;if(ch!=='\\'){out+=ch;continue;}if(i>=source.length)fail();const e=source[i++];const escapes={n:'\n',r:'\r',t:'\t',b:'\b',f:'\f',v:'\v','0':'\0'};if(e==='u'||e==='x'){const count=e==='u'?4:2;const seq=source.slice(i,i+count);if(!new RegExp('^[\\da-fA-F]{'+count+'}$').test(seq))fail();out+=String.fromCharCode(parseInt(seq,16));i+=count;}else if(e==='\n'){}else if(Object.hasOwn(escapes,e))out+=escapes[e];else out+=e;}fail();};
+ const key=()=>{skip();if(['"',"'","\x60"].includes(source[i]))return str();const m=source.slice(i).match(/^[A-Za-z_$][\w$]*/);if(!m)fail();i+=m[0].length;return m[0];};
+ const value=depth=>{if(depth>60)fail();skip();const ch=source[i];
+  if(['"',"'","\x60"].includes(ch))return str();
+  if(ch==='{'){i++;const obj=Object.create(null);skip();while(source[i]!=='}'){const k=key();if(['__proto__','prototype','constructor'].includes(k))fail();eat(':');obj[k]=value(depth+1);skip();if(source[i]===','){i++;skip();continue;}break;}eat('}');return obj;}
+  if(ch==='['){i++;const arr=[];skip();while(source[i]!==']'){arr.push(value(depth+1));skip();if(source[i]===','){i++;skip();continue;}break;}eat(']');return arr;}
+  const m=source.slice(i).match(/^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null)(?![\w$])/i);if(!m)fail();i+=m[0].length;if(m[0]==='true')return true;if(m[0]==='false')return false;if(m[0]==='null')return null;const n=Number(m[0]);if(!Number.isFinite(n))fail();return n;};
+ skip();const list=[];while(i<source.length){list.push(value(0));skip();if(i===source.length)break;eat(',');skip();}
+ const result=list.length===1&&Array.isArray(list[0])?list[0]:list;
+ if(!result.every(v=>v&&typeof v==='object'&&!Array.isArray(v)))fail();
+ return result;
+};
+
+// Security boundary for untrusted rich-text. Standalone to serve existing classic scripts.
+window.MPP_safeContent=(()=>{
+// Only allow inert rich-text content in question/answer rendering. Never sanitize UI templates.
+const tags=new Set('P BR DIV SPAN STRONG B I EM U S DEL STRIKE SUB SUP UL OL LI TABLE THEAD TBODY TFOOT TR TH TD CAPTION COLGROUP COL H1 H2 H3 H4 H5 H6 BLOCKQUOTE PRE CODE IMG FIGURE FIGCAPTION HR A SMALL MARK DL DT DD'.split(' '));
+const blocked=new Set('SCRIPT STYLE IFRAME FRAME FRAMESET OBJECT EMBED SVG MATH FORM INPUT BUTTON LINK META TEXTAREA TEMPLATE NOSCRIPT VIDEO AUDIO SOURCE BASE'.split(' '));
+const htmlNS='http://www.w3.org/1999/xhtml';
+function escapeHTML(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function safeContentUrl(value,base=globalThis.document?.baseURI){
+ if(typeof value!=='string'||!value.trim())return '';
+ try{const u=new URL(value,base);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
+function safeImageAttr(value){return escapeHTML(safeContentUrl(value));}
+function safeContent(raw){
+ const template=document.createElement('template');template.innerHTML=String(raw??'');
+ const out=document.createElement('div');
+ function copy(n,parent,depth=0){
+  if(depth>100)return;
+  if(n.nodeType===3){parent.append(document.createTextNode(n.textContent));return;}
+  if(n.nodeType!==1||n.namespaceURI!==htmlNS||blocked.has(n.tagName))return;
+  let target=parent;
+  if(tags.has(n.tagName)){
+   const el=document.createElement(n.tagName.toLowerCase());
+   if(n.tagName==='IMG'){const s=safeContentUrl(n.getAttribute('src'));if(!s)return;el.src=s;el.alt=n.getAttribute('alt')||'Medical illustration';el.loading='lazy';el.referrerPolicy='no-referrer';}
+   if(n.tagName==='A'){const h=safeContentUrl(n.getAttribute('href'));if(h){el.href=h;el.target='_blank';el.rel='noopener noreferrer';}}
+   for(const k of ['rowspan','colspan','start','value','span','width','height']){const v=n.getAttribute(k);if(v!=null&&/^[0-9]{1,4}$/.test(v)&&+v>0&&+v<=2000)el.setAttribute(k,v);}
+   for(const k of ['text-align','font-weight','font-style','text-decoration','vertical-align','color','background-color']){let v=n.style?.getPropertyValue(k);if(v&&/^[a-zA-Z0-9#(),.% -]{1,80}$/.test(v))el.style.setProperty(k,v);}
+   const classes=['markdown-table-wrapper','mpp-marks-box'].filter(c=>n.classList.contains(c));if(classes.length)el.className=classes.join(' ');
+   parent.append(el);target=el;
+  }
+  for(const child of n.childNodes)copy(child,target,depth+1);
+ }
+ for(const child of template.content.childNodes)copy(child,out);
+ return out.innerHTML;
+}
+
+window.MPP_escapeHtml=escapeHTML;
+window.MPP_safeImageAttr=safeImageAttr;
+window.MPP_jsArg=value=>escapeHTML(JSON.stringify(String(value??'')));
+return safeContent;})();
+// Shared public-page input validation and friendly errors.
+const MPP_VALID_COLLEGES = new Set('delhi deoghar kalyani bhubaneswar bhopal jodhpur patna raipur rishikesh mangalagiri nagpur gorakhpur bathinda guwahati vijayawada bilaspur madurai darbhanga awantipora rajkot bibinagar raebareli'.split(' '));
+window.MPP_safeCollegeCode = value => { const c=String(value??'').toLowerCase().trim(); return MPP_VALID_COLLEGES.has(c)?c:'deoghar'; };
+window.MPP_friendlyAuthError = err => ({
+ 'auth/invalid-credential':'Incorrect email or password.',
+ 'auth/wrong-password':'Incorrect email or password.',
+ 'auth/user-not-found':'Incorrect email or password.',
+ 'auth/invalid-email':'Enter a valid email address.',
+ 'auth/email-already-in-use':'An account already exists for this email.',
+ 'auth/weak-password':'Use a stronger password.',
+ 'auth/too-many-requests':'Too many requests. Please wait and try again.',
+ 'auth/network-request-failed':'No connection. Check your internet and try again.'
+}[err?.code] || 'Unable to complete this request. Please try again.');
+window.MPP_showBankNotice = function(kind) {
+ const table=document.getElementById('qnaTable'); if(!table)return;
+ let notice=document.getElementById('mpp-bank-notice');
+ const search=document.getElementById('searchInput')?.closest('.glass-card');
+ if(kind==='ready'){
+   if(notice)notice.remove(); table.style.removeProperty('display');
+   if(search?.dataset.mppBankHidden==='1'){search.style.removeProperty('display');delete search.dataset.mppBankHidden;}
+   return;
+ }
+ table.style.display='none';
+ if(search){search.style.display='none';search.dataset.mppBankHidden='1';}
+ if(!notice){notice=document.createElement('section');notice.id='mpp-bank-notice';notice.className='p-8 sm:p-12 text-center w-full';notice.setAttribute('role','status');table.before(notice);}
+ notice.replaceChildren();
+ const title=document.createElement('h3');title.className='text-xl font-bold text-slate-700 dark:text-slate-200 mb-2';
+ const desc=document.createElement('p');desc.className='text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto';
+ const actions=document.createElement('div');actions.className='mt-5 flex flex-wrap justify-center gap-3';
+ const addButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='px-5 py-2.5 rounded-xl font-bold bg-sky-600 text-white';b.textContent=label;b.addEventListener('click',fn);actions.append(b);};
+ if(kind==='loading'){title.textContent='Loading question bank…';desc.textContent='Please wait a moment.';}
+ else if(kind==='signin'){title.textContent='Sign in to study';desc.textContent='Sign in to view the available question bank.';addButton('Sign in',()=>{window.userPanelApp?.open();window.toggleAuthMode?.('login');});}
+ else if(kind==='unavailable'){title.textContent='Question bank temporarily unavailable';desc.textContent='Check your connection and try again.';addButton('Try again',()=>window.fetchQuestions?.());}
+ else {title.textContent='Coming soon';desc.textContent='Questions for this subject will be uploaded soon.';}
+ if(kind!=='loading'&&kind!=='signin'){
+   if(window.isUserAdmin?.())addButton('Open admin controls',()=>window.MPP_openCloudVaultModal?.());
+   const a=document.createElement('a');a.href='index.html';a.className='px-5 py-2.5 rounded-xl font-bold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300';a.textContent='Back to subjects';actions.append(a);
+ }
+ notice.append(title,desc,actions);
+};
+const mppAvailabilityReady=import('./bank-availability.mjs').catch(()=>null);
+async function mppKnownBankLive(college,subject,ver,dbInstance,activeUser) {
+ const mod=await mppAvailabilityReady;if(!mod)return null;
+ let published={},metadata={};
+ try{const {ref,get}=await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js');
+ const results=await Promise.allSettled([get(ref(dbInstance,'portal_config/bankAvailability/'+college)),activeUser?get(ref(dbInstance,'bank_meta/'+college)):Promise.resolve(null)]);
+ if(results[0].status==='fulfilled'&&results[0].value)published[college]=results[0].value.val()||{};
+ if(results[1].status==='fulfilled'&&results[1].value)metadata[college]=results[1].value.val()||{};
+ }catch{}
+ return mod.isBankLive(college,subject,ver,published,metadata);
+}
 // Canonical chapter projection; intentionally never writes to Firebase.
 const mppCurriculumReady=Promise.all([import('./curriculum-core.mjs'),import('./curriculum-ui.mjs'),import('./global-tag-core.mjs'),fetch('profs-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([core,ui,tags,catalog])=>{window.MPP_curriculumTools={...core,...ui,canonicalSubject:tags.canonicalSubject,catalog};return window.MPP_curriculumTools;}).catch(e=>{console.warn('Curriculum controls unavailable',e);return null;});
 function mppProjectCurriculum(bank){const t=window.MPP_curriculumTools;if(!t)return bank;const sub=t.canonicalSubject(window.SUBJECT_CODE||window.location.pathname.split('/').pop()?.replace(/-review\.html$/,''));return t.projectProfBank(bank,t.catalog[sub]||[]);}
@@ -1111,7 +1220,7 @@ window.globalNeuroRecallEnabled = false;
 window.subjectJsonCache = {};
 
 window.isUserAdmin = function(user = window.currentUserObj) {
-    return Boolean(user && user.email && window.ADMIN_EMAILS.includes(user.email.toLowerCase().trim()));
+    return Boolean(user && user.emailVerified === true && user.email && window.ADMIN_EMAILS.includes(user.email.toLowerCase().trim()));
 };
 
 window.canAccessNeuroRecall = function() {
@@ -1805,16 +1914,16 @@ window.sharedRenderMarkdown = function(text) {
     const mathBlocks = [];
     const storeMath = (latex, displayMode) => {
         const token = `@@MATH_${mathBlocks.length}@@`;
-        let rendered = latex;
+        let rendered = window.MPP_escapeHtml(latex);
         if (typeof katex !== 'undefined') {
             try {
                 rendered = katex.renderToString(latex.trim(), {
                     displayMode: displayMode,
                     throwOnError: false,
-                    strict: false
+                    strict: false, trust: false
                 });
             } catch (e) {
-                rendered = `<code>${latex}</code>`;
+                rendered = `<code>${window.MPP_escapeHtml(latex)}</code>`;
             }
         }
         mathBlocks.push(rendered);
@@ -1839,48 +1948,12 @@ window.sharedRenderMarkdown = function(text) {
 
     processedText = processedText.replace(/@@CODEBLOCK_(\d+)@@/g, (m, idx) => codeBlocks[Number(idx)]);
 
-    const ytMarkdownRegex = /\[([^\]]+)\]\((?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?|shorts)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})[^\)]*\)/g;
-    processedText = processedText.replace(ytMarkdownRegex, (match, title, videoId) => {
-        const uniqueId = 'yt-' + Math.random().toString(36).substring(2, 11);
-        return `<div class="yt-container my-4">
-                    <button type="button" onclick="window.toggleYT('${uniqueId}', '${videoId}')" class="flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-bold text-sm bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 px-4 py-2.5 rounded-xl transition-colors border border-red-100 dark:border-red-900/50 w-full sm:w-auto shadow-sm">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                        <span class="yt-title text-left line-clamp-1 flex-1">▶ Play: ${title}</span>
-                    </button>
-                    <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative bg-slate-900 w-full" style="padding-top: 56.25%;"></div>
-                </div>`;
-    });
-
-    const ytRawRegex = /(^|\s)(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?|shorts)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:\S*)?/g;
-    processedText = processedText.replace(ytRawRegex, (match, space, videoId) => {
-        const uniqueId = 'yt-' + Math.random().toString(36).substring(2, 11);
-        return `${space}<div class="yt-container my-4">
-                    <button type="button" onclick="window.toggleYT('${uniqueId}', '${videoId}')" class="flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-bold text-sm bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 px-4 py-2.5 rounded-xl transition-colors border border-red-100 dark:border-red-900/50 w-full sm:w-auto shadow-sm">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                        <span class="yt-title text-left line-clamp-1 flex-1">▶ Play YouTube Video</span>
-                    </button>
-                    <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 relative bg-slate-900 w-full" style="padding-top: 56.25%;"></div>
-                </div>`;
-    });
-
-    const vidMarkdownRegex = /\[([^\]]+)\]\((https?:\/\/[^\s\)]+\.(?:mp4|webm|ogg)(?:\?[^\s\)]*)?)\)/gi;
-    processedText = processedText.replace(vidMarkdownRegex, (match, title, videoUrl) => {
-        const uniqueId = 'vid-' + Math.random().toString(36).substring(2, 11);
-        return `<div class="vid-container my-4">
-                    <button type="button" onclick="window.toggleWebVideo('${uniqueId}', '${videoUrl}')" class="flex items-center gap-2 text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-bold text-sm bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/20 dark:hover:bg-brand-900/40 px-4 py-2.5 rounded-xl transition-colors border border-brand-200 dark:border-brand-800/50 w-full sm:w-auto shadow-sm">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span class="vid-title text-left line-clamp-1 flex-1">🎬 Play Video: ${title}</span>
-                    </button>
-                    <div id="${uniqueId}" class="hidden mt-3 rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 bg-slate-900 w-full"></div>
-                </div>`;
-    });
-
+    // Treat media URLs as ordinary HTTPS links, never inline JavaScript.
     let rawHtml = typeof marked !== 'undefined' ? marked.parse(processedText, { gfm: true, breaks: true }) : processedText;
     rawHtml = rawHtml.replace(/<table>/g, '<div class="markdown-table-wrapper"><table>').replace(/<\/table>/g, '</table></div>');
 
-    rawHtml = rawHtml.replace(/@@MATH_(\d+)@@/g, (m, idx) => mathBlocks[Number(idx)]);
-
-    return rawHtml;
+    rawHtml = window.MPP_safeContent(rawHtml);
+    return rawHtml.replace(/@@MATH_(\d+)@@/g, (m, idx) => mathBlocks[Number(idx)] ?? m);
 };
 
 // ====================================================
@@ -2420,6 +2493,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.MPP_getFirebaseFirstBankData = async function() {
+        if(!window.isUserAdmin())return {loadedBank:null,sourceType:'',sourceDetail:'',fileName:''};
         const { college, rawSub, subjectKey, candidateKeys, fileName, candidateFileNames } =
             typeof window.MPP_getVaultKeys === 'function'
                 ? window.MPP_getVaultKeys()
@@ -2529,6 +2603,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Override downloadDataAsJSON (777calm / 777call) -> Firebase First, then GitHub
     window.downloadDataAsJSON = async function() {
+        if(!window.isUserAdmin())return;
         if (window.showModal) {
             window.showModal(
                 "Preparing Download...",
@@ -2646,6 +2721,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Override copyForChatGPT (777pankaj) -> Syncs Firebase First (fallback: GitHub) before running
     window.copyForChatGPT = async function() {
+        if(!window.isUserAdmin())return;
         const { loadedBank, sourceType, sourceDetail } = await window.MPP_getFirebaseFirstBankData();
         if (origPageCopyForChatGPT) {
             origPageCopyForChatGPT();
@@ -2795,7 +2871,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 } catch (e) {
                     console.error(e);
-                    alert("Error syncing bookmark: " + e.message);
+                    alert("Could not sync your bookmark. Please try again.");
                 }
             };
 
@@ -2825,7 +2901,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     await remove(ref(db, `users/${window.currentUserObj.uid}/bookmarks/${targetKey}`));
                 } catch (e) {
                     console.error(e);
-                    alert("Failed to remove bookmark from cloud: " + e.message);
+                    alert("Could not remove the bookmark. Please try again.");
                 }
             };
 
@@ -2846,7 +2922,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (err.code === 'auth/user-not-found') {
                             window.showAuthError("Your email is not registered with us, please register.");
                         } else {
-                            window.showAuthError(err.message);
+                            window.showAuthError(window.MPP_friendlyAuthError(err));
                         }
                     });
             };
@@ -3265,7 +3341,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                 window.MPP_updateBridgeBadgeUI();
                 alert(`MedPYQ Bridge connected! Loaded ${Object.keys(window.MPP_allExamLookup).length} cross-exam questions.`);
             } catch (e) {
-                alert("MedPYQ Bridge login failed: " + e.message);
+                alert("Could not connect to MedPYQ. Please try again.");
             }
         };
 
@@ -5280,6 +5356,7 @@ if ('serviceWorker' in navigator) {
     };
 
     window.MPP_openCloudVaultModal = function() {
+        if (!window.isUserAdmin(window.profsAuth?.currentUser || window.currentUserObj)) return;
         window.MPP_updateVaultBadgeUI();
         window.MPP_syncFeatureTogglesUI();
         document.getElementById('mpp-cloud-vault-modal').classList.remove('hidden');
@@ -5497,7 +5574,7 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
     // Multi-Version Aware Vault Key & Filename Resolver (Handles Pathology & Microbiology Standard + Ed 8!)
     window.MPP_getVaultKeys = function(customCollege, customSubject, customVersion) {
         const params = new URLSearchParams(window.location.search);
-        const college = String(customCollege || window.COLLEGE_CODE || params.get('college') || 'deoghar').toLowerCase().trim();
+        const college = window.MPP_safeCollegeCode(customCollege || window.COLLEGE_CODE || params.get('college'));
 
         let detectedSub = customSubject || window.SUBJECT_CODE;
         if (!detectedSub) {
@@ -5517,6 +5594,8 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
         if (cleanSub === 'MICRO') cleanSub = 'MICROBIOLOGY';
 
         let rawVer = String(customVersion !== undefined ? customVersion : (params.get('version') || window.VERSION_CODE || embeddedVer || '')).toLowerCase().trim();
+        if (!/^[a-z0-9_-]{0,24}$/.test(rawVer)) rawVer='';
+        if (!/^[A-Z][A-Z0-9_]{0,30}$/.test(cleanSub)) cleanSub='CFM';
         // Treat "standard" or "default" as standard (empty version suffix)
         const isStandard = !rawVer || rawVer === 'standard' || rawVer === 'default' || rawVer === 'std';
         const ver = isStandard ? '' : rawVer;
@@ -5584,7 +5663,9 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
     };
 
     window.MPP_uploadBankPayloadToFirebase = async function(college, subjectKey, jsonData) {
-        await window.MPP_ensureProfsFirebase();
+        const {authInstance} = await window.MPP_ensureProfsFirebase();
+        if (!window.isUserAdmin(authInstance.currentUser)) throw new Error('Administrator access required.');
+        if (!MPP_VALID_COLLEGES.has(college) || !/^[A-Za-z][A-Za-z0-9_]{0,30}$/.test(subjectKey)) throw new Error('Invalid subject selection.');
         const { ref, update } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
 
         const sanitized = window.MPP_sanitizeBankData(JSON.parse(JSON.stringify(jsonData || {})), college);
@@ -5620,6 +5701,7 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
             updatedBy: (window.currentUserObj && window.currentUserObj.email) ? window.currentUserObj.email : 'admin'
         };
 
+        updates[`portal_config/bankAvailability/${college}/${normSubKey}`] = true;
         await update(ref(window.db), updates);
 
         const idbKey = `pro_${college}_${normSubKey}`;
@@ -5831,7 +5913,7 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
         else if (window.MPP_DataSourceTag === 'firebase-preview') statusText = `🔒 Free Preview Node • ${college}/${subjectKey}`;
         else if (window.MPP_DataSourceTag === 'github-fallback') statusText = `⚠️ Using GitHub JSON Fallback (Not in Firebase yet) • ${college}/${subjectKey}`;
 
-        if (subEl) subEl.innerText = statusText;
+        if (subEl) subEl.innerText = isAdm ? statusText : '';
         if (btnEl) {
             btnEl.className = "bg-sky-500 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase shadow-sm transition-all cursor-pointer border-none";
             btnEl.innerHTML = "⚙️ Vault & Controls";
@@ -5915,21 +5997,21 @@ window.MPP_fixExistingBankPrefixes = async function(btn) {
                         Array.from(tbody.querySelectorAll('tr[data-index]')).forEach(row => {
                             const idx = Number(row.getAttribute('data-index'));
                             const item = window.displayData[idx];
-                            if (item && item.ans_image && row.cells[1] && !row.cells[1].querySelector(`#container-${item.q}`)) {
+                            if (item && item.ans_image && row.cells[1] && !document.getElementById(`container-${item.q}`)) {
                                 row.cells[1].insertAdjacentHTML('beforeend', `
                                     <div class="mt-4 border-t border-brand-100 dark:border-slate-800 pt-4">
                                         <div class="flex items-center justify-end mb-3">
-                                            <button onclick="window.toggleFlashcard('${item.q}')" class="flex items-center gap-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold py-2 px-4 rounded-lg transition-transform active:scale-95 shadow-lg shadow-brand-500/30">
+                                            <button onclick="window.toggleFlashcard(${window.MPP_jsArg(item.q)})" class="flex items-center gap-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold py-2 px-4 rounded-lg transition-transform active:scale-95 shadow-lg shadow-brand-500/30">
                                                 <span>👁️ View Answer Card</span>
                                             </button>
                                         </div>
-                                        <div class="flashcard-container hidden w-full" id="container-${item.q}">
-                                            <div class="flashcard-inner" id="card-${item.q}">
+                                        <div class="flashcard-container hidden w-full" id="container-${window.MPP_escapeHtml(item.q)}">
+                                            <div class="flashcard-inner" id="card-${window.MPP_escapeHtml(item.q)}">
                                                 <div class="flashcard-front bg-slate-100 dark:bg-slate-800 rounded-xl p-4 flex items-center justify-center min-h-[100px] border border-slate-200 dark:border-slate-700">
                                                     <p class="text-slate-400 font-bold animate-pulse">Flipping page...</p>
                                                 </div>
                                                 <div class="flashcard-back">
-                                                    <img src="${item.ans_image}" class="w-full h-auto rounded-xl shadow-2xl border border-brand-200 dark:border-brand-800" alt="Answer for ${item.q}" loading="lazy">
+                                                    <img src="${window.MPP_safeImageAttr(item.ans_image)}" class="w-full h-auto rounded-xl shadow-2xl border border-brand-200 dark:border-brand-800" alt="Answer for ${window.MPP_escapeHtml(item.q)}" loading="lazy">
                                                 </div>
                                             </div>
                                         </div>
@@ -5964,17 +6046,21 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                 if (headerEl) headerEl.innerText = window.COLLEGE_NAME;
 
                 window.MPP_updateVaultBadgeUI();
+                window.MPP_showBankNotice('ready');
                 if (typeof window.processDataForAccess === 'function') {
                     window.processDataForAccess();
                 }
                 return true;
             };
 
+            let fetchRun = 0;
             window.fetchQuestions = async function() {
+                const run=++fetchRun;
                 await mppCurriculumReady;
+                if(run!==fetchRun)return;
                 const tableBody = document.getElementById('tableBody');
                 if (tableBody && (!window.qnaData || window.qnaData.length === 0)) {
-                    tableBody.innerHTML = `<tr><td colspan="6" class="p-12 text-center text-slate-500 dark:text-slate-400"><div class="w-8 h-8 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin mx-auto mb-3"></div><p class="font-bold">Loading ${window.COLLEGE_NAME || 'AIIMS'} Question Bank...</p></td></tr>`;
+                    window.MPP_showBankNotice('loading');
                 }
 
                 let dbInstance = window.db;
@@ -5999,11 +6085,12 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                     }
                 } catch (e) {}
 
-                const activeUser = (authInstance && authInstance.currentUser) || window.currentUserObj;
-                if (activeUser) window.currentUserObj = activeUser;
+                if(run!==fetchRun)return;
+                const activeUser = authInstance?.currentUser || null;
+                window.currentUserObj = activeUser;
 
                 const isAdm = window.isUserAdmin(activeUser);
-                const { college, subjectKey, candidateKeys, candidateFileNames } = window.MPP_getVaultKeys();
+                const { college, subjectKey, rawSub, ver, candidateKeys, candidateFileNames } = window.MPP_getVaultKeys();
                 window.MPP_updateVaultBadgeUI();
 
                 if (!activeUser) {
@@ -6012,11 +6099,12 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                     window.isDataLoaded = true;
                     window.MPP_loadedTier = 'guest';
                     if (typeof window.processDataForAccess === 'function') window.processDataForAccess();
-                    if (college === 'raebareli' && tableBody) tableBody.innerHTML = `<tr><td colspan="6" class="p-10 text-center"><p class="font-bold">Sign in to access the AIIMS Raebareli question bank.</p><button type="button" class="mt-4 px-5 py-2 bg-sky-600 text-white rounded-lg font-bold" onclick="window.userPanelApp.open(); window.toggleAuthMode?.('login')">Sign in</button></td></tr>`;
+                    const live = await mppKnownBankLive(college,rawSub,ver,dbInstance,null);
+                    if(run===fetchRun)window.MPP_showBankNotice(live===false?'soon':'signin');
                     return;
                 }
 
-                let tier = isAdm ? 'premium' : (window.accessLevel && window.accessLevel !== 'guest' ? window.accessLevel : 'free');
+                let tier = isAdm ? 'premium' : 'free';
                 if (!isAdm) {
                     try {
                         const { ref, get } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
@@ -6025,10 +6113,12 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                             const d = subSnap.val();
                             const today = new Date(); today.setHours(0, 0, 0, 0);
                             const exp = new Date(d.validUntil); exp.setHours(0, 0, 0, 0);
-                            tier = (Math.ceil((exp - today) / 86400000) >= 0 && d.status === 'active') ? 'premium' : 'free';
+                            const valid = typeof d.validUntilMs==='number' ? d.validUntilMs>Date.now() : Math.ceil((exp-today)/86400000)>=0;
+                            tier = (valid && d.status === 'active') ? 'premium' : 'free';
                         }
                     } catch (e) {}
                 }
+                if(run!==fetchRun || authInstance?.currentUser?.uid!==activeUser.uid)return;
                 window.accessLevel = tier;
 
                 let loadedPayload = null;
@@ -6049,7 +6139,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                             }
                         }
 
-                        const idbKey = `pro_${college}_${subjectKey}`;
+                        const idbKey = `pro_${activeUser.uid}_${college}_${subjectKey}`;
                         if (remoteVersion) {
                             const cached = await window.MPP_idbGet(idbKey);
                             if (cached && cached.version === remoteVersion && Array.isArray(cached.qnaData) && cached.qnaData.length > 0) {
@@ -6112,25 +6202,16 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
 
                 // 3. Render Loaded Bank
                 if (loadedPayload) {
-                    applyLoadedBank(loadedPayload, loadedSource, tier);
-                    return;
+                    if(run!==fetchRun || authInstance?.currentUser?.uid!==activeUser.uid)return;
+                    if (applyLoadedBank(loadedPayload, loadedSource, tier)) {window.MPP_showBankNotice('ready');return;}
                 }
 
-                // 4. Only if neither Firebase nor any GitHub filename had the bank
-                window.isDataLoaded = true;
-                if (tableBody) {
-                    const adminActionBtn = isAdm
-                        ? `<button type="button" onclick="window.MPP_openCloudVaultModal()" class="mt-4 px-6 py-3 bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-lg border-none cursor-pointer">⚙️ Open Cloud Vault &amp; Controls</button>`
-                        : '';
-                    tableBody.innerHTML = `
-                        <tr>
-                            <td colspan="6" class="p-12 text-center">
-                                <p class="font-extrabold text-lg text-red-500 mb-1">⚠️ Question Bank Not Found (${college}/${subjectKey})</p>
-                                <p class="text-xs text-slate-400">Checked Firebase keys: <code>${candidateKeys.slice(0, 4).join(', ')}</code> &amp; GitHub files: <code>${candidateFileNames.slice(0, 3).join(', ')}</code></p>
-                                ${adminActionBtn}
-                            </td>
-                        </tr>`;
-                }
+                // Empty or unreachable bank: never expose storage paths or lookup diagnostics.
+                const knownLive=await mppKnownBankLive(college,rawSub,ver,dbInstance,activeUser);
+                if(run!==fetchRun || authInstance?.currentUser?.uid!==activeUser.uid)return;
+                window.qnaData=[]; window.displayData=[]; window.MPP_loadedTier=tier;
+                window.isDataLoaded=true;
+                window.MPP_showBankNotice(knownLive===true?'unavailable':'soon');
             };
 
             window.MPP_cloudFetch = window.fetchQuestions;
@@ -6141,7 +6222,9 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             }
         }
 
-        // Connect Firebase listeners in background
+        // Connect Firebase listeners once; repeated page hooks must not multiply reads.
+        if(window.MPP_vaultListenersAttached)return;
+        window.MPP_vaultListenersAttached=true;
         window.MPP_ensureProfsFirebase().then(async ({ dbInstance, authInstance }) => {
             const { ref, onValue } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
             const { onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js");
@@ -6162,11 +6245,17 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
                 }
             });
 
+            let lastBankUid;
             onAuthStateChanged(authInstance, (u) => {
                 window.currentUserObj = u;
                 injectAdminVaultButtons();
                 window.MPP_updateVaultBadgeUI();
-                if (u && (!window.qnaData || window.qnaData.length === 0) && typeof window.fetchQuestions === 'function') {
+                if(!window.isUserAdmin(u))document.getElementById('mpp-cloud-vault-modal')?.classList.add('hidden');
+                const uid=u?.uid||null;
+                if (window.MPP_fetchHooked && typeof window.fetchQuestions === 'function' && lastBankUid!==uid) {
+                    lastBankUid=uid;
+                    window.isDataLoaded=false; window.qnaData=[]; window.displayData=[];window.MPP_loadedTier=null;
+                    window.MPP_syncLexicalGlobals?.({collegeName:window.COLLEGE_NAME,curriculumData:[],qnaData:[]});
                     window.fetchQuestions();
                 }
             });
@@ -6190,29 +6279,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
     // 1. Parse Raw JS Object Literal Snippets (Supports // comments, unquoted keys, trailing commas & backticks)
     window.MPP_parseRawQuestionSnippet = function(rawText, splitSlashChapters = true) {
         if (!rawText || !rawText.trim()) return [];
-        let cleaned = rawText.trim();
-
-        // Strip leading/trailing array brackets if user pasted a full [...] array
-        if (cleaned.startsWith('[') && cleaned.endsWith(']')) {
-            cleaned = cleaned.slice(1, -1).trim();
-        }
-
-        let parsedArr = [];
-        try {
-            // Evaluate inside an array literal so // comments, unquoted keys (q:, stem:) & trailing commas work natively
-            const fn = new Function(`"use strict"; return [\n${cleaned}\n];`);
-            const res = fn();
-            if (Array.isArray(res)) {
-                parsedArr = res.length === 1 && Array.isArray(res[0]) ? res[0] : res;
-            }
-        } catch (jsErr) {
-            try {
-                const jsonAttempt = JSON.parse(`[${cleaned.replace(/,\s*$/, '')}]`);
-                parsedArr = Array.isArray(jsonAttempt) ? jsonAttempt : [];
-            } catch (jsonErr) {
-                throw new Error(`Syntax error in snippet: ${jsErr.message}`);
-            }
-        }
+        const parsedArr = window.MPP_parseQuestionData(rawText);
 
         return parsedArr.filter(Boolean).map((item, idx) => {
             const qObj = { ...item };
@@ -6556,6 +6623,7 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
         const origOpenModal = window.MPP_openCloudVaultModal;
         if (typeof origOpenModal === 'function') {
             window.MPP_openCloudVaultModal = function() {
+                if(!window.isUserAdmin())return;
                 origOpenModal.apply(this, arguments);
                 const { college: c, subjectKey: s } = window.MPP_getVaultKeys();
                 const targetEl = document.getElementById('mpp-snippet-target-path');
@@ -8801,50 +8869,9 @@ STRICT OUTPUT FORMAT RULES:
         return next;
     }
 
-    async function readFirebaseAuthFromIDB() {
-        if (Date.now() - _cachedAuthInfo.checkedAt < 25000 && _cachedAuthInfo.email) return _cachedAuthInfo;
-        try {
-            const u = window.auth?.currentUser || window.currentUser || window.firebase?.auth?.()?.currentUser;
-            if (u && u.email) {
-                const token = typeof u.getIdToken === "function" ? await u.getIdToken().catch(() => "") : "";
-                _cachedAuthInfo = { email: u.email.toLowerCase().trim(), token, checkedAt: Date.now() };
-                return _cachedAuthInfo;
-            }
-        } catch (_) {}
-
-        return new Promise((resolve) => {
-            if (!window.indexedDB) return resolve(_cachedAuthInfo);
-            const req = indexedDB.open("firebaseLocalStorageDb");
-            req.onerror = () => resolve(_cachedAuthInfo);
-            req.onsuccess = (e) => {
-                const idb = e.target.result;
-                if (!idb.objectStoreNames.contains("firebaseLocalStorage")) { idb.close(); return resolve(_cachedAuthInfo); }
-                const getAll = idb.transaction("firebaseLocalStorage", "readonly").objectStore("firebaseLocalStorage").getAll();
-                getAll.onsuccess = () => {
-                    for (const r of (getAll.result || [])) {
-                        if (r?.value?.email) {
-                            _cachedAuthInfo = { email: String(r.value.email).toLowerCase().trim(), token: r.value.stsTokenManager?.accessToken || "", checkedAt: Date.now() };
-                            break;
-                        }
-                    }
-                    idb.close(); resolve(_cachedAuthInfo);
-                };
-                getAll.onerror = () => { idb.close(); resolve(_cachedAuthInfo); };
-            };
-        });
-    }
-
     function isAdminSync() {
-        if (window.isAdmin === true || window.MPP_isAdmin === true) return true;
-        if (_cachedAuthInfo.email && ADMIN_EMAILS.includes(_cachedAuthInfo.email)) return true;
-        const email = (window.currentUser?.email || window.auth?.currentUser?.email || "").toLowerCase().trim();
-        if (email && ADMIN_EMAILS.includes(email)) return true;
-        const adminBar = document.getElementById("admin-controls");
-        if (adminBar && !adminBar.classList.contains("hidden") && adminBar.offsetParent !== null) return true;
-        return false;
+        return window.isUserAdmin?.(window.profsAuth?.currentUser || window.currentUserObj) === true;
     }
-
-    readFirebaseAuthFromIDB();
 
     // ========================================================================
     // 3. LOCATE PAIRED MARKDOWN EDITOR, PUBLISH BUTTON & LIVE PREVIEW
@@ -9956,21 +9983,21 @@ STRICT OUTPUT FORMAT RULES:
     }
 
     async function saveSubjectVersions(collegeSlug, subjectSlug, arr) {
+        const {dbInstance,authInstance}=await window.MPP_ensureProfsFirebase();
+        if(!window.isUserAdmin(authInstance.currentUser))throw new Error("Administrator access required.");
+        if(!MPP_VALID_COLLEGES.has(collegeSlug)||! /^[a-z0-9_-]{1,40}$/.test(subjectSlug))throw new Error("Invalid subject selection.");
+        const {ref,set}=await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js");
+        await set(ref(dbInstance,"portal_config/subject_versions/"+collegeSlug+"/"+subjectSlug),arr);
         if (!_subjectVersionsMap[collegeSlug]) _subjectVersionsMap[collegeSlug] = {};
         _subjectVersionsMap[collegeSlug][subjectSlug] = arr;
         localStorage.setItem(VER_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: _subjectVersionsMap }));
-        const authInfo = await readFirebaseAuthFromIDB();
-        if (!authInfo.token) return toast("Saved locally (re-login to sync cloud).", "#d97706");
-        const r = await fetch(`${RTDB_BASE}/portal_config/subject_versions/${encodeURIComponent(collegeSlug)}/${encodeURIComponent(subjectSlug)}.json?auth=${encodeURIComponent(authInfo.token)}`, {
-            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(arr)
-        });
-        if (!r.ok) throw new Error(`Firebase save failed (${r.status})`);
     }
 
     function getSubjectCardInfo(el) {
         if (!document.getElementById("view-institutes") || document.getElementById("qnaTable") || document.getElementById("tableBody") || document.getElementById("qTableBody")) return null;
         const card = el.closest("a, button, [onclick], .subject-card, [data-subject]");
-        if (!card || card.closest(".mpp-modal-bg, nav, header, footer")) return null;
+        if (!card || card.disabled || card.closest(".mpp-modal-bg, nav, header, footer")) return null;
+        if(card.dataset.mppSubject)return {card,subjectName:card.dataset.mppSubjectName,subjectSlug:slugify(card.dataset.mppSubjectName),baseHref:""};
         const txt = (card.textContent || "").trim();
         if (!txt || txt.length > 90) return null;
         const low = txt.toLowerCase();
@@ -10000,7 +10027,7 @@ STRICT OUTPUT FORMAT RULES:
 
         const launch = (v) => {
             close();
-            if (v.customUrl) { window.location.href = v.customUrl; return; }
+            if (v.customUrl) {try{const u=new URL(v.customUrl,location.href);if(u.protocol==="https:"&&!u.username&&!u.password){location.href=u.href;return;}}catch{} toast("Invalid or unsafe version link.", "#dc2626");return;}
             if (baseHref) {
                 if (!v.code || v.code === "standard") { window.location.href = baseHref; return; }
                 const sep = baseHref.includes("?") ? "&" : "?";
@@ -10110,7 +10137,7 @@ STRICT OUTPUT FORMAT RULES:
             const pending = sessionStorage.getItem("mpp_pending_version");
             if (pending) { ver = pending.toLowerCase(); sessionStorage.removeItem("mpp_pending_version"); }
         }
-        if (!ver || ver === "standard") return;
+        if (!ver || ver === "standard" || !/^[a-z0-9_-]{1,24}$/.test(ver)) return;
 
         const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {

@@ -1,7 +1,7 @@
 // ============================================================================
 // sw.js - Network-First Service Worker for Centralized MBBS Profs Prep
 // ============================================================================
-const CACHE_NAME = "mbbs-profs-central-v2026-11-20";
+const CACHE_NAME = "mbbs-profs-central-v2026-12-31";
 
 self.addEventListener("install", () => {
     self.skipWaiting();
@@ -10,7 +10,7 @@ self.addEventListener("install", () => {
 self.addEventListener("activate", (event) => {
     event.waitUntil(
         caches.keys().then((keys) =>
-            Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k.startsWith("mbbs-profs-central-") && k !== CACHE_NAME).map((k) => caches.delete(k)))
         ).then(() => self.clients.claim())
     );
 });

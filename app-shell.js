@@ -4619,6 +4619,7 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
             const textarea=document.getElementById('mpp-edit-expl-input'),save=document.getElementById('btn-mpp-save-qe');
             const q=window.MPP_getAnchorAndDisplayedQ().displayedQ;
             if(!q||!textarea||textarea.answerStudio)return;
+            const owner=window.currentUserObj?.uid; if(!owner)return;
             save.disabled=true;
             try{
                 const {mountAnswerStudio}=await import('./admin-answer-studio.mjs');
@@ -4626,8 +4627,8 @@ window.MPP_initCrossExamTeenPattiEngine = async function(profsDb, profsAuth) {
                 const chapter=q.chapter||q.chapters||q.topic,topic=q.approvedTags?.[0]?.title||q.tag||'explanations';
                 const subject=activeSubjectSlug==='ophthalmology'?'OPHTHAL':activeSubjectSlug.toUpperCase();
                 const context=exam==='aiims-profs'?{platform:'prof',college:collegeCode,subject,matchedKey:subjectCodeUpper,id:q.q,chapter,topic}:{platform:'med',exam,subject:activeSubjectSlug,id:q.rawUid||q.legacy_qid||q.q,chapter,topic};
-                if(!textarea.isConnected||!window.isUserAdmin())return;
-                mountAnswerStudio({textarea,saveButton:save,context,token:()=>window.currentUserObj.getIdToken()});
+                if(!textarea.isConnected||!window.isUserAdmin()||window.currentUserObj?.uid!==owner)return;
+                mountAnswerStudio({textarea,saveButton:save,context,token:(force=false)=>window.currentUserObj.getIdToken(force),draftOwner:owner,canEdit:()=>window.isUserAdmin()&&window.currentUserObj?.uid===owner});
             }catch(e){if(textarea.isConnected)alert('Answer editor unavailable: '+e.message);}
             finally{if(save.isConnected)save.disabled=false;}
         };
@@ -8844,6 +8845,7 @@ STRICT OUTPUT FORMAT RULES:
     // 3. LOCATE PAIRED MARKDOWN EDITOR, PUBLISH BUTTON & LIVE PREVIEW
     // ========================================================================
     function findEditorContext(startEl) {
+        if(startEl?.closest?.(".answer-studio"))return null;
         let cur = startEl;
         while (cur && cur !== document.body) {
             const ta = cur.querySelector("textarea");
@@ -8994,7 +8996,7 @@ STRICT OUTPUT FORMAT RULES:
     // A) [[m2:...]] tokens  B) Legacy [[media/gallery:...]]  C) Raw & <a> media/doc URLs inside answers  D) ==highlights==
     function enhanceDOM(root) {
         if (!root || root.nodeType !== 1) return;
-        if (root.closest?.(".mpp-modal-bg, .mpp-ve-dock, #mpp-tk-popover, script, style, textarea")) return;
+        if (root.closest?.(".answer-studio, .mpp-modal-bg, .mpp-ve-dock, #mpp-tk-popover, script, style, textarea")) return;
 
         // A. [[m2:...]] tokens
         const m2Walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -9002,7 +9004,7 @@ STRICT OUTPUT FORMAT RULES:
                 if (!node.nodeValue || !node.nodeValue.includes("[[m2:")) return NodeFilter.FILTER_REJECT;
                 const p = node.parentElement;
                 if (!p || /^(SCRIPT|STYLE|TEXTAREA|INPUT|CODE|PRE|BUTTON)$/.test(p.tagName)) return NodeFilter.FILTER_REJECT;
-                if (p.closest(".mpp-media-pill, .mpp-media-drawer, .mpp-modal-bg, .mpp-ve-dock, .mpp-ve-active")) return NodeFilter.FILTER_REJECT;
+                if (p.closest(".answer-studio, .mpp-media-pill, .mpp-media-drawer, .mpp-modal-bg, .mpp-ve-dock, .mpp-ve-active")) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
             }
         });
@@ -9030,7 +9032,7 @@ STRICT OUTPUT FORMAT RULES:
         // B. Legacy [[media:...]] / [[gallery:...]]
         if (root.textContent && (root.textContent.includes("[[media:") || root.textContent.includes("[[gallery:"))) {
             [...root.querySelectorAll("p, li, div, td")].forEach(el => {
-                if (el.closest(".mpp-media-pill, .mpp-media-drawer, .mpp-modal-bg, .mpp-ve-dock, .mpp-ve-active, textarea")) return;
+                if (el.closest(".answer-studio, .mpp-media-pill, .mpp-media-drawer, .mpp-modal-bg, .mpp-ve-dock, .mpp-ve-active, textarea")) return;
                 if (el.querySelector("textarea, input")) return;
                 if (!el.textContent.includes("[[media:") && !el.textContent.includes("[[gallery:")) return;
                 if ([...el.children].some(ch => !ch.classList.contains("mpp-media-pill") && (ch.textContent.includes("[[media:") || ch.textContent.includes("[[gallery:")))) return;
@@ -9513,7 +9515,7 @@ STRICT OUTPUT FORMAT RULES:
         return (data.images || []).map(x => ({ url: x.imageUrl, thumb: x.thumbnailUrl || x.imageUrl, caption: x.title || query })).filter(x => x.url);
     }
 
-    function openMediaPickerModal({ ctx, anchorText = "", suggestedQuery = "", replaceToken = null, initialItems = [], initialLabel = "", initialKind = "images", onInsertCustom = null } = {}) {
+    function openMediaPickerModal({ ctx, anchorText = "", suggestedQuery = "", replaceToken = null, initialItems = [], initialLabel = "", initialKind = "images", onInsertCustom = null, studioMode = false } = {}) {
         document.getElementById("mpp-media-picker-bg")?.remove();
         const selected = [...initialItems];
         let mediaKind = initialKind || "images";
@@ -9539,9 +9541,9 @@ STRICT OUTPUT FORMAT RULES:
                 <div class="mpp-m-tabs">
                     <button type="button" class="mpp-m-tab" data-tab="wiki">Wikimedia (Free)</button>
                     <button type="button" class="mpp-m-tab" data-tab="serper">Google Images</button>
-                    <button type="button" class="mpp-m-tab" data-tab="upload">Upload WebP</button>
+                    ${studioMode?'':'<button type="button" class="mpp-m-tab" data-tab="upload">Upload WebP</button>'}
                     <button type="button" class="mpp-m-tab" data-tab="av">Video / Audio / PDF &amp; Docs</button>
-                    <button type="button" class="mpp-m-tab" data-tab="keys">API Keys</button>
+                    ${studioMode?'':'<button type="button" class="mpp-m-tab" data-tab="keys">API Keys</button>'}
                 </div>
                 <div class="mpp-m-body" id="mp-body"></div>
                 <div class="mpp-m-foot" id="mp-foot"></div>

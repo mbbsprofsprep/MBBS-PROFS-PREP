@@ -69,35 +69,54 @@ window.MPP_friendlyAuthError = err => ({
  'auth/too-many-requests':'Too many requests. Please wait and try again.',
  'auth/network-request-failed':'No connection. Check your internet and try again.'
 }[err?.code] || 'Unable to complete this request. Please try again.');
+// Native Profs bank states: keep diagnostics private and hide study overlays even if created late.
+function mppInstallBankStateStyles() {
+ if(document.getElementById('mpp-bank-state-style'))return;
+ const style=document.createElement('style');style.id='mpp-bank-state-style';style.textContent=`
+ html.mpp-bank-inactive #view-toggle-btn,html.mpp-bank-inactive #floating-eye-btn,
+ html.mpp-bank-inactive #universal-deck-layer,html.mpp-bank-inactive #deck-filter-drawer{display:none!important}
+ html.mpp-bank-inactive #main-wrapper{display:block!important}
+ #mpp-bank-notice{font-family:'Plus Jakarta Sans',sans-serif}
+ `;document.head.append(style);
+}
 window.MPP_showBankNotice = function(kind) {
+ mppInstallBankStateStyles();
  const table=document.getElementById('qnaTable'); if(!table)return;
  let notice=document.getElementById('mpp-bank-notice');
  const search=document.getElementById('searchInput')?.closest('.glass-card');
- const studyControls=['view-toggle-btn','floating-eye-btn'].map(id=>document.getElementById(id)).filter(Boolean);
+ document.documentElement.classList.toggle('mpp-bank-inactive',kind!=='ready');
  if(kind==='ready'){
    if(notice)notice.remove(); table.style.removeProperty('display');
    if(search?.dataset.mppBankHidden==='1'){search.style.removeProperty('display');delete search.dataset.mppBankHidden;}
-   for(const el of studyControls){if(el.dataset.mppBankDisplay!==undefined){el.style.display=el.dataset.mppBankDisplay;delete el.dataset.mppBankDisplay;}}
    return;
  }
- for(const el of studyControls){if(el.dataset.mppBankDisplay===undefined)el.dataset.mppBankDisplay=el.style.display;el.style.display='none';}
  table.style.display='none';
  if(search){search.style.display='none';search.dataset.mppBankHidden='1';}
- if(!notice){notice=document.createElement('section');notice.id='mpp-bank-notice';notice.className='p-8 sm:p-12 text-center w-full';notice.setAttribute('role','status');table.before(notice);}
+ if(!notice){notice=document.createElement('section');notice.id='mpp-bank-notice';notice.className='px-5 py-6 sm:py-8 text-center w-full';notice.setAttribute('role','status');table.before(notice);}
  notice.replaceChildren();
- const title=document.createElement('h3');title.className='text-xl font-bold text-slate-700 dark:text-slate-200 mb-2';
- const desc=document.createElement('p');desc.className='text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto';
- const actions=document.createElement('div');actions.className='mt-5 flex flex-wrap justify-center gap-3';
- const addButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='px-5 py-2.5 rounded-xl font-bold bg-sky-600 text-white';b.textContent=label;b.addEventListener('click',fn);actions.append(b);};
- if(kind==='loading'){title.textContent='Loading question bank…';desc.textContent='Please wait a moment.';}
- else if(kind==='signin'){title.textContent='Sign in to study';desc.textContent='Sign in to view the available question bank.';addButton('Sign in',()=>{window.userPanelApp?.open();window.toggleAuthMode?.('login');});}
- else if(kind==='unavailable'){title.textContent='Question bank temporarily unavailable';desc.textContent='Check your connection and try again.';addButton('Try again',()=>window.fetchQuestions?.());}
- else {title.textContent='Coming soon';desc.textContent='Questions for this subject will be uploaded soon.';}
- if(kind!=='loading'&&kind!=='signin'){
-   if(window.isUserAdmin?.())addButton('Open admin controls',()=>window.MPP_openCloudVaultModal?.());
-   const a=document.createElement('a');a.href='index.html';a.className='px-5 py-2.5 rounded-xl font-bold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300';a.textContent='Back to portal';actions.append(a);
+ const title=document.createElement('p');title.className='text-base font-bold text-brand-600 dark:text-brand-400';
+ const desc=document.createElement('p');desc.className='mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto';
+ const actions=document.createElement('div');actions.className='mt-3 flex flex-wrap items-center justify-center gap-3';
+ const addButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='px-4 py-2 rounded-lg font-bold text-sm bg-brand-600 hover:bg-brand-500 text-white transition-colors';b.textContent=label;b.addEventListener('click',fn);actions.append(b);};
+ if(kind==='loading'){
+   const spinner=document.createElement('div');spinner.className='w-8 h-8 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin mx-auto mb-3';spinner.setAttribute('aria-hidden','true');notice.append(spinner);
+   title.textContent='Loading Questions…';
+ } else if(kind==='signin'){
+   title.textContent='Login Required';desc.textContent='Sign in to view this question bank.';
+   addButton('Sign In',()=>{window.userPanelApp?.open();window.toggleAuthMode?.('login');});
+ } else if(kind==='unavailable'){
+   title.textContent='Unable to load questions';desc.textContent='Check your internet connection and try again.';
+   addButton('Try Again',()=>window.fetchQuestions?.());
+ } else {
+   title.textContent='Coming Soon';desc.textContent='Questions will be uploaded soon.';
  }
- notice.append(title,desc,actions);
+ if(kind!=='loading'&&kind!=='signin'){
+   if(window.isUserAdmin?.())addButton('Open Admin Controls',()=>window.MPP_openCloudVaultModal?.());
+   const back=document.createElement('a');back.href='index.html';back.className='text-sm font-semibold text-brand-600 dark:text-brand-400 hover:underline py-1';back.textContent='← Back to Portal';actions.append(back);
+ }
+ notice.append(title);
+ if(desc.textContent)notice.append(desc);
+ if(actions.childElementCount)notice.append(actions);
 };
 const mppAvailabilityReady=import('./bank-availability.mjs').catch(()=>null);
 async function mppKnownBankLive(college,subject,ver,dbInstance,activeUser) {
@@ -111,21 +130,52 @@ async function mppKnownBankLive(college,subject,ver,dbInstance,activeUser) {
  return mod.isBankLive(college,subject,ver,published,metadata);
 }
 // Canonical chapter projection; intentionally never writes to Firebase.
-const mppCurriculumReady=Promise.all([import('./curriculum-core.mjs'),import('./curriculum-ui.mjs'),import('./global-tag-core.mjs'),fetch('profs-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([core,ui,tags,catalog])=>{window.MPP_curriculumTools={...core,...ui,canonicalSubject:tags.canonicalSubject,catalog};return window.MPP_curriculumTools;}).catch(e=>{console.warn('Curriculum controls unavailable',e);return null;});
+const mppCurriculumReady=Promise.all([import('./curriculum-core.mjs'),import('./global-tag-core.mjs'),fetch('profs-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([core,tags,catalog])=>{window.MPP_curriculumTools={...core,canonicalSubject:tags.canonicalSubject,catalog};return window.MPP_curriculumTools;}).catch(e=>{console.warn('Curriculum controls unavailable',e);return null;});
 function mppProjectCurriculum(bank){const t=window.MPP_curriculumTools;if(!t)return bank;const sub=t.canonicalSubject(window.SUBJECT_CODE||window.location.pathname.split('/').pop()?.replace(/-review\.html$/,''));return t.projectProfBank(bank,t.catalog[sub]||[]);}
+// Render original Profs chapter dropdown using canonical values, without a nested index.
+function mppNativeChapterList(groups) {
+ return groups.flatMap(g=>typeof g==='string'?[g]:(/^chapters$/i.test(g?.unit||'')?(g.chapters||[]):g?[g]:[]));
+}
 function mppInstallCurriculumPickers(){
- if(window.MPP_curriculumPickersInstalled)return;const t=window.MPP_curriculumTools;if(!t||!document.getElementById('qnaTable'))return;
+ if(window.MPP_curriculumPickersInstalled||!document.getElementById('qnaTable'))return;
  window.MPP_curriculumPickersInstalled=true;
- const groups=()=>t.createCurriculum(window.curriculumData||[]).catalog((window.qnaData||[]).flatMap(q=>q.chapterGroups||[]));
- const accessible=()=>window.accessLevel==='premium'?(window.qnaData||[]):(window.displayData||[]);
- const table=window.populateFilters;if(typeof table==='function')window.populateFilters=function(){const result=table.apply(this,arguments),menu=document.getElementById('chapterSelectMenu');if(!menu||!(window.filterState?.chapters instanceof Set))return result;
-   const batch=(ids,checked)=>{for(const id of ids)checked?window.filterState.chapters.add(id):window.filterState.chapters.delete(id);window.updateButtonText?.('chapterSelect',window.filterState.chapters,'Chapter');window.filterTable?.();};
-   t.renderChapterPicker(menu,groups(),{questions:accessible(),selected:[...window.filterState.chapters],onChange:(id,on)=>batch([id],on),onBatch:batch});return result;};
- const deck=window.populateDeckFilters;if(typeof deck==='function')window.populateDeckFilters=function(){const old=[...document.querySelectorAll('.deck-filter-checkbox[data-category="chapter"]:checked')].map(b=>b.value),result=deck.apply(this,arguments),host=document.getElementById('deck-filter-content');if(!host)return result;
-   const group=host.querySelector('.deck-filter-checkbox[data-category="chapter"]')?.closest('details,.filter-group');if(!group)return result;let target=document.createElement('div');group.replaceChildren();const title=document.createElement('summary');title.textContent='Units & Chapters';if(group.tagName==='DETAILS')group.append(title);else{const label=document.createElement('strong');label.textContent='Units & Chapters';group.append(label);}group.append(target);if(group.tagName==='DETAILS')group.open=true;
-   const update=()=>{window.syncDeckWithFilters?.();};t.renderChapterPicker(target,groups(),{questions:accessible(),selected:old,configure:b=>{b.className='deck-filter-checkbox';b.dataset.category='chapter';},onChange:update,onBatch:update});return result;};
- const refresh=()=>{t.syncParents();const count=(window.activeDeckQuestions||[]).length,btn=document.querySelector('#deck-filter-drawer button[onclick*="syncDeckWithFilters"]');if(btn)btn.textContent='Show '+count.toLocaleString('en-IN')+' Qs';const root=document.getElementById('deck-filter-content');if(root){const types=[...root.querySelectorAll('[data-category=type]:checked')].map(b=>b.value),batches=[...root.querySelectorAll('[data-category=batch]:checked')].map(b=>b.value);t.refreshCounts(root,accessible().filter(q=>(!types.length||types.includes(q.type))&&(!batches.length||[q.examBatch].flat().some(b=>batches.includes(b)))));}};
- const sync=window.syncDeckWithFilters;if(typeof sync==='function')window.syncDeckWithFilters=function(){const result=sync.apply(this,arguments);refresh();return result;};
+ const table=window.populateFilters;
+ if(typeof table==='function')window.populateFilters=function(){
+   const result=table.apply(this,arguments),menu=document.getElementById('chapterSelectMenu'),selected=window.filterState?.chapters;
+   if(!menu||!(selected instanceof Set))return result;
+   const groups=mppNativeChapterList(window.curriculumData||[]);
+   const fragment=document.createDocumentFragment(),all=[];
+   const sync=()=>{for(const box of menu.querySelectorAll('.multiselect-option input'))box.checked=selected.has(box.value);for(const {parent,boxes} of all){if(!parent)continue;const count=boxes.filter(b=>b.checked).length;parent.checked=boxes.length>0&&count===boxes.length;parent.indeterminate=count>0&&count<boxes.length;}};
+   const refresh=()=>{sync();window.updateButtonText?.('chapterSelect',selected,'Chapter');window.filterTable?.();};
+   const row=(chapter,boxes)=>{
+     const label=document.createElement('label');label.className='multiselect-option';
+     const box=document.createElement('input');box.type='checkbox';box.value=chapter;box.checked=selected.has(chapter);
+     const text=document.createElement('span');text.textContent=chapter;
+     box.addEventListener('change',()=>{box.checked?selected.add(chapter):selected.delete(chapter);refresh();});
+     label.append(box,text);fragment.append(label);boxes.push(box);
+   };
+   for(const group of groups){
+     if(typeof group==='string'){row(group,[]);continue;}
+     const chapters=group?.chapters||[];if(!chapters.length)continue;
+     const header=document.createElement('label');header.className='multiselect-group-header';
+     const parent=document.createElement('input');parent.type='checkbox';parent.setAttribute('aria-label','Select all '+group.unit);
+     const title=document.createElement('span');title.textContent=group.unit;header.append(parent,title);fragment.append(header);
+     const boxes=[];chapters.forEach(c=>row(c,boxes));all.push({parent,boxes});
+     parent.addEventListener('change',()=>{for(const box of boxes){box.checked=parent.checked;parent.checked?selected.add(box.value):selected.delete(box.value);}refresh();});
+   }
+   menu.replaceChildren(fragment);sync();window.updateButtonText?.('chapterSelect',selected,'Chapter');
+   return result;
+ };
+ // Preserve the native deck chapter list and existing filter selection.
+ const deck=window.populateDeckFilters;
+ if(typeof deck==='function')window.populateDeckFilters=function(){
+   const selected=new Set([...document.querySelectorAll('.deck-filter-checkbox[data-category="chapter"]:checked')].map(b=>b.value));
+   const result=deck.apply(this,arguments);
+   for(const box of document.querySelectorAll('.deck-filter-checkbox[data-category="chapter"]'))box.checked=selected.has(box.value);
+   return result;
+ };
+ const refresh=()=>{const count=(window.activeDeckQuestions||[]).length,btn=document.querySelector('#deck-filter-drawer button[onclick*="syncDeckWithFilters"]');if(btn)btn.textContent='Show '+count.toLocaleString('en-IN')+' Qs';};
+ const syncDeck=window.syncDeckWithFilters;if(typeof syncDeck==='function')window.syncDeckWithFilters=function(){const result=syncDeck.apply(this,arguments);refresh();return result;};
  const reset=window.resetDeckFilters;if(typeof reset==='function')window.resetDeckFilters=function(){const result=reset.apply(this,arguments);refresh();return result;};
 }
 // ==========================================
@@ -6059,12 +6109,12 @@ if (typeof window.MPP_syncLexicalGlobals === 'function') {
             let fetchRun = 0;
             window.fetchQuestions = async function() {
                 const run=++fetchRun;
-                await mppCurriculumReady;
-                if(run!==fetchRun)return;
                 const tableBody = document.getElementById('tableBody');
                 if (tableBody && (!window.qnaData || window.qnaData.length === 0)) {
                     window.MPP_showBankNotice('loading');
                 }
+                await mppCurriculumReady;
+                if(run!==fetchRun)return;
 
                 let dbInstance = window.db;
                 let authInstance = window.profsAuth;
